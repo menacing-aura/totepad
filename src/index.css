@@ -4,43 +4,45 @@
 
 @layer base {
   :root {
-    /* Warm paper-inspired notepad palette */
-    --background: 40 38% 97%;
-    --foreground: 25 30% 14%;
+    /* Bold, modern editorial palette */
+    --background: 48 30% 96%;
+    --foreground: 240 10% 8%;
 
-    --card: 40 50% 99%;
-    --card-foreground: 25 30% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 8%;
 
-    --popover: 40 50% 99%;
-    --popover-foreground: 25 30% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 8%;
 
-    --primary: 25 60% 22%;
-    --primary-foreground: 40 38% 97%;
+    --primary: 240 10% 8%;
+    --primary-foreground: 48 30% 96%;
 
-    --secondary: 38 30% 92%;
-    --secondary-foreground: 25 30% 14%;
+    --secondary: 48 20% 92%;
+    --secondary-foreground: 240 10% 8%;
 
-    --muted: 38 25% 93%;
-    --muted-foreground: 25 12% 44%;
+    --muted: 48 15% 93%;
+    --muted-foreground: 240 5% 40%;
 
-    --accent: 35 75% 55%;
-    --accent-foreground: 25 40% 14%;
+    --accent: 84 80% 55%;
+    --accent-foreground: 240 10% 8%;
 
-    --destructive: 0 70% 50%;
-    --destructive-foreground: 40 38% 97%;
+    --destructive: 0 75% 55%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 35 20% 86%;
-    --input: 35 20% 86%;
-    --ring: 35 75% 55%;
+    --border: 240 6% 88%;
+    --input: 240 6% 88%;
+    --ring: 84 80% 55%;
 
-    --radius: 0.75rem;
+    --radius: 1rem;
 
-    --paper-line: 210 40% 88%;
+    --paper-line: 240 10% 88%;
 
-    --gradient-warm: linear-gradient(135deg, hsl(40 60% 96%), hsl(35 50% 90%));
-    --gradient-accent: linear-gradient(135deg, hsl(35 85% 60%), hsl(20 75% 55%));
-    --shadow-paper: 0 1px 2px hsl(25 30% 14% / 0.06), 0 8px 24px -12px hsl(25 30% 14% / 0.12);
-    --shadow-soft: 0 4px 16px -8px hsl(25 30% 14% / 0.15);
+    --gradient-warm: linear-gradient(135deg, hsl(48 35% 95%) 0%, hsl(60 40% 90%) 50%, hsl(84 60% 85%) 100%);
+    --gradient-accent: linear-gradient(135deg, hsl(84 80% 55%), hsl(60 90% 60%));
+    --gradient-bold: linear-gradient(135deg, hsl(240 10% 8%) 0%, hsl(260 30% 18%) 100%);
+    --shadow-paper: 0 1px 2px hsl(240 10% 8% / 0.06), 0 12px 32px -16px hsl(240 10% 8% / 0.18);
+    --shadow-soft: 0 4px 16px -8px hsl(240 10% 8% / 0.18);
+    --shadow-glow: 0 0 0 1px hsl(84 80% 55% / 0.3), 0 8px 32px -8px hsl(84 80% 55% / 0.4);
 
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
@@ -86,7 +88,11 @@
   }
   h1, h2, h3, h4 {
     font-family: 'Fraunces', Georgia, serif;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
+  }
+  .font-display {
+    font-family: 'Fraunces', Georgia, serif;
+    letter-spacing: -0.04em;
   }
 }
 
