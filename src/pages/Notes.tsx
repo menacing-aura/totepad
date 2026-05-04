@@ -1,0 +1,210 @@
+import { useEffect, useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NoteEditor } from "@/components/NoteEditor";
+import { BookOpen, Plus, Search, Trash2, LogOut, FileText } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+
+interface Note {
+  id: string;
+  title: string;
+  content: string;
+  updated_at: string;
+  created_at: string;
+  user_id: string;
+}
+
+const Notes = () => {
+  const { user, signOut } = useAuth();
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    document.title = "Paperly — Your notes";
+    load();
+  }, []);
+
+  const load = async () => {
+    const { data, error } = await supabase
+      .from("notes")
+      .select("*")
+      .order("updated_at", { ascending: false });
+    if (error) {
+      toast.error("Failed to load notes");
+      setLoading(false);
+      return;
+    }
+    setNotes(data as Note[]);
+    setActiveId((prev) => prev ?? data?.[0]?.id ?? null);
+    setLoading(false);
+  };
+
+  const createNote = async () => {
+    if (!user) return;
+    const { data, error } = await supabase
+      .from("notes")
+      .insert({ user_id: user.id, title: "Untitled", content: "" })
+      .select()
+      .single();
+    if (error) {
+      toast.error("Could not create note");
+      return;
+    }
+    setNotes((prev) => [data as Note, ...prev]);
+    setActiveId(data.id);
+  };
+
+  const deleteNote = async (id: string) => {
+    const { error } = await supabase.from("notes").delete().eq("id", id);
+    if (error) {
+      toast.error("Could not delete note");
+      return;
+    }
+    const remaining = notes.filter((n) => n.id !== id);
+    setNotes(remaining);
+    if (activeId === id) setActiveId(remaining[0]?.id ?? null);
+    toast.success("Note deleted");
+  };
+
+  const updateNote = (n: Note) => {
+    setNotes((prev) => {
+      const next = prev.map((p) => (p.id === n.id ? n : p));
+      next.sort((a, b) => +new Date(b.updated_at) - +new Date(a.updated_at));
+      return next;
+    });
+  };
+
+  const filtered = notes.filter((n) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q);
+  });
+
+  const active = notes.find((n) => n.id === activeId);
+
+  return (
+    <div className="h-screen flex flex-col bg-background">
+      {/* Top bar */}
+      <header className="h-14 border-b flex items-center justify-between px-4 md:px-6 bg-card">
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
+            <BookOpen className="h-4 w-4 text-primary-foreground" />
+          </div>
+          <span className="font-semibold text-lg" style={{ fontFamily: "Fraunces, serif" }}>Paperly</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-muted-foreground hidden sm:block">{user?.email}</span>
+          <Button variant="ghost" size="sm" onClick={signOut}>
+            <LogOut className="h-4 w-4 mr-1.5" /> Sign out
+          </Button>
+        </div>
+      </header>
+
+      <div className="flex-1 flex overflow-hidden">
+        {/* Sidebar */}
+        <aside className="w-72 md:w-80 border-r flex flex-col bg-secondary/30">
+          <div className="p-3 space-y-2">
+            <Button onClick={createNote} className="w-full" style={{ background: "var(--gradient-accent)" }}>
+              <Plus className="h-4 w-4 mr-1.5" /> New note
+            </Button>
+            <div className="relative">
+              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search notes"
+                className="pl-9 bg-background"
+                maxLength={100}
+              />
+            </div>
+          </div>
+          <div className="flex-1 overflow-auto px-2 pb-3">
+            {loading ? (
+              <div className="text-sm text-muted-foreground text-center py-8">Loading…</div>
+            ) : filtered.length === 0 ? (
+              <div className="text-center py-12 px-4">
+                <FileText className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
+                <p className="text-sm text-muted-foreground">
+                  {notes.length === 0 ? "No notes yet. Create your first one!" : "No matches"}
+                </p>
+              </div>
+            ) : (
+              filtered.map((n) => (
+                <button
+                  key={n.id}
+                  onClick={() => setActiveId(n.id)}
+                  className={`group w-full text-left p-3 rounded-lg mb-1 transition-colors ${
+                    activeId === n.id ? "bg-card shadow-[var(--shadow-soft)]" : "hover:bg-card/60"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-medium text-sm truncate" style={{ fontFamily: "Fraunces, serif" }}>
+                        {n.title || "Untitled"}
+                      </h3>
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">
+                        {n.content.slice(0, 60) || "No content"}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-wide">
+                        {new Date(n.updated_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <span
+                          role="button"
+                          onClick={(e) => e.stopPropagation()}
+                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </span>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete this note?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            This action cannot be undone.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => deleteNote(n.id)}>Delete</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        </aside>
+
+        {/* Editor */}
+        <section className="flex-1 overflow-hidden bg-card">
+          {active ? (
+            <NoteEditor key={active.id} note={active} onChange={updateNote} />
+          ) : (
+            <div className="h-full flex flex-col items-center justify-center text-center px-6">
+              <FileText className="h-16 w-16 text-muted-foreground/30 mb-4" />
+              <h2 className="text-2xl mb-2">No note selected</h2>
+              <p className="text-muted-foreground mb-6">Create your first note to get started</p>
+              <Button onClick={createNote} style={{ background: "var(--gradient-accent)" }}>
+                <Plus className="h-4 w-4 mr-1.5" /> New note
+              </Button>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};
+
+export default Notes;
