@@ -76,19 +76,20 @@ const Auth = () => {
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-12" style={{ background: "var(--gradient-warm)" }}>
-      <div className="w-full max-w-md">
-        <Link to="/" className="flex items-center justify-center gap-2 mb-8">
-          <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center">
+    <main className="min-h-screen flex items-center justify-center px-4 py-12 relative overflow-hidden" style={{ background: "var(--gradient-warm)" }}>
+      <div className="absolute inset-0 opacity-40 pointer-events-none" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, hsl(var(--accent) / 0.4), transparent 40%), radial-gradient(circle at 80% 70%, hsl(60 90% 70% / 0.5), transparent 45%)" }} />
+      <div className="w-full max-w-md relative">
+        <Link to="/" className="flex items-center justify-center gap-3 mb-8 group">
+          <div className="h-11 w-11 rounded-2xl bg-primary flex items-center justify-center shadow-[var(--shadow-soft)] group-hover:rotate-[-6deg] transition-transform">
             <BookOpen className="h-5 w-5 text-primary-foreground" />
           </div>
-          <span className="text-2xl font-semibold" style={{ fontFamily: "Fraunces, serif" }}>Paperly</span>
+          <span className="font-display text-2xl font-bold tracking-tight">TOTE NOTEPAD</span>
         </Link>
 
-        <Card className="p-8 shadow-[var(--shadow-paper)]">
-          <h1 className="text-3xl mb-2">{mode === "signin" ? "Welcome back" : "Create your notepad"}</h1>
+        <Card className="p-8 shadow-[var(--shadow-paper)] border-2">
+          <h1 className="text-3xl mb-2 font-display font-bold">{mode === "signin" ? "Welcome back" : "Start your notepad"}</h1>
           <p className="text-muted-foreground mb-6 text-sm">
-            {mode === "signin" ? "Sign in to your private notes" : "Start writing in seconds"}
+            {mode === "signin" ? "Sign in to your private notes" : "Create an account in seconds"}
           </p>
 
           <Button
@@ -142,6 +143,19 @@ const Auth = () => {
             </button>
           </p>
         </Card>
+
+        <p className="text-center text-xs text-muted-foreground mt-6">
+          Part of the{" "}
+          <a
+            href="https://syntaxoverride.base44.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary font-medium hover:underline underline-offset-4"
+          >
+            Syntax Override
+          </a>{" "}
+          ecosystem
+        </p>
       </div>
     </main>
   );
