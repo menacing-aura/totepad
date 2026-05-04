@@ -143,6 +143,19 @@ const Auth = () => {
             </button>
           </p>
         </Card>
+
+        <p className="text-center text-xs text-muted-foreground mt-6">
+          Part of the{" "}
+          <a
+            href="https://syntaxoverride.base44.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary font-medium hover:underline underline-offset-4"
+          >
+            Syntax Override
+          </a>{" "}
+          ecosystem
+        </p>
       </div>
     </main>
   );
