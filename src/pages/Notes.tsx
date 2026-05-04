@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NoteEditor } from "@/components/NoteEditor";
-import { BookOpen, Plus, Search, Trash2, LogOut, FileText } from "lucide-react";
+import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -28,7 +28,7 @@ const Notes = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    document.title = "Paperly — Your notes";
+    document.title = "TOTE NOTEPAD — Your notes";
     load();
   }, []);
 
@@ -93,14 +93,22 @@ const Notes = () => {
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Top bar */}
-      <header className="h-14 border-b flex items-center justify-between px-4 md:px-6 bg-card">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
+      <header className="h-16 border-b-2 flex items-center justify-between px-4 md:px-6 bg-card">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shadow-[var(--shadow-soft)]">
             <BookOpen className="h-4 w-4 text-primary-foreground" />
           </div>
-          <span className="font-semibold text-lg" style={{ fontFamily: "Fraunces, serif" }}>Paperly</span>
+          <span className="font-display font-bold text-xl tracking-tight">TOTE NOTEPAD</span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 md:gap-3">
+          <a
+            href="https://syntaxoverride.base44.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border-2 border-foreground/10 hover:border-accent hover:bg-accent/10 transition-colors"
+          >
+            <ExternalLink className="h-3 w-3" /> Main site
+          </a>
           <span className="text-sm text-muted-foreground hidden sm:block">{user?.email}</span>
           <Button variant="ghost" size="sm" onClick={signOut}>
             <LogOut className="h-4 w-4 mr-1.5" /> Sign out
