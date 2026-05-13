@@ -177,6 +177,26 @@ export const NoteEditor = ({ note, onChange }: Props) => {
             className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0"
           />
         </label>
+        <div className="w-px h-5 bg-border mx-1" />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="h-8 gap-1" disabled={aiLoading}>
+              {aiLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              AI <ChevronDown className="h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => runAI("summarize")}>
+              <Summary className="h-4 w-4 mr-2" /> Summarize note
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => runAI("improve")}>
+              <Wand2 className="h-4 w-4 mr-2" /> Improve writing
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => runAI("continue")}>
+              <Sparkles className="h-4 w-4 mr-2" /> Continue writing
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div className="flex-1 overflow-auto px-6 md:px-10 py-8">
