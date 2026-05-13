@@ -157,6 +157,23 @@ const Notes = () => {
           >
             <ExternalLink className="h-3 w-3" /> Main site
           </a>
+          {active && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Download className="h-4 w-4 mr-1.5" /> Export
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => exportPDF(active)}>
+                  <FileDown className="h-4 w-4 mr-2" /> Download as PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => exportMarkdown(active)}>
+                  <FileText className="h-4 w-4 mr-2" /> Download as Markdown
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <span className="text-sm text-muted-foreground hidden sm:block">{user?.email}</span>
           <Button variant="ghost" size="sm" onClick={signOut}>
             <LogOut className="h-4 w-4 mr-1.5" /> Sign out
