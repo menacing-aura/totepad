@@ -6,7 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Check, Loader2, Bold, Italic, Underline } from "lucide-react";
+import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter } from "lucide-react";
 
 interface Note {
   id: string;
@@ -152,6 +152,28 @@ export const NoteEditor = ({ note, onChange }: Props) => {
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("underline")} title="Underline">
           <Underline className="h-4 w-4" />
         </Button>
+        <div className="w-px h-5 bg-border mx-1" />
+        <label className="inline-flex items-center gap-1 h-8 px-2 rounded-md hover:bg-accent cursor-pointer" title="Text color">
+          <Type className="h-4 w-4" />
+          <input
+            type="color"
+            defaultValue="#000000"
+            onChange={(e) => exec("foreColor", e.target.value)}
+            className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0"
+          />
+        </label>
+        <label className="inline-flex items-center gap-1 h-8 px-2 rounded-md hover:bg-accent cursor-pointer" title="Highlight color">
+          <Highlighter className="h-4 w-4" />
+          <input
+            type="color"
+            defaultValue="#fff59d"
+            onChange={(e) => {
+              document.execCommand("styleWithCSS", false, "true");
+              exec("hiliteColor", e.target.value);
+            }}
+            className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0"
+          />
+        </label>
       </div>
 
       <div className="flex-1 overflow-auto px-6 md:px-10 py-8">
