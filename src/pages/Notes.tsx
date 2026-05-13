@@ -158,6 +158,7 @@ const Notes = () => {
           >
             <ExternalLink className="h-3 w-3" /> Main site
           </a>
+          <AIChatDialog notes={notes} />
           {active && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
