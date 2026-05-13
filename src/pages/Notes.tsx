@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NoteEditor } from "@/components/NoteEditor";
+import { AIChatDialog } from "@/components/AIChatDialog";
 import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -157,6 +158,7 @@ const Notes = () => {
           >
             <ExternalLink className="h-3 w-3" /> Main site
           </a>
+          <AIChatDialog notes={notes} />
           {active && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

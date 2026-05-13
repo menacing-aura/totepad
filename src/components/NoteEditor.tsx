@@ -6,7 +6,10 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter } from "lucide-react";
+import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2, FileText as Summary, ChevronDown } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface Note {
   id: string;
@@ -33,6 +36,46 @@ export const NoteEditor = ({ note, onChange }: Props) => {
   const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
   const [font, setFont] = useState(FONTS[0].value);
   const [size, setSize] = useState("16");
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const stripHtml = (html: string) => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    return tmp.innerText;
+  };
+
+  const runAI = async (action: "summarize" | "improve" | "continue") => {
+    if (!editorRef.current) return;
+    const plain = stripHtml(editorRef.current.innerHTML).trim();
+    if (!plain && action !== "summarize") {
+      toast.error("Write something first");
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("notes-ai", {
+        body: { action, title, content: plain },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const out: string = data.text || "";
+      const html = out.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+      if (action === "improve") {
+        editorRef.current.innerHTML = html;
+      } else if (action === "continue") {
+        editorRef.current.innerHTML += `<br>${html}`;
+      } else {
+        editorRef.current.innerHTML += `<br><br><strong>Summary</strong><br>${html}`;
+      }
+      onContentInput();
+      toast.success("AI done");
+    } catch (e: any) {
+      toast.error(e.message || "AI request failed");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   const editorRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
   const skipNext = useRef(true);
@@ -174,6 +217,26 @@ export const NoteEditor = ({ note, onChange }: Props) => {
             className="h-4 w-6 cursor-pointer border-0 bg-transparent p-0"
           />
         </label>
+        <div className="w-px h-5 bg-border mx-1" />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="h-8 gap-1" disabled={aiLoading}>
+              {aiLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              AI <ChevronDown className="h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => runAI("summarize")}>
+              <Summary className="h-4 w-4 mr-2" /> Summarize note
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => runAI("improve")}>
+              <Wand2 className="h-4 w-4 mr-2" /> Improve writing
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => runAI("continue")}>
+              <Sparkles className="h-4 w-4 mr-2" /> Continue writing
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <div className="flex-1 overflow-auto px-6 md:px-10 py-8">
