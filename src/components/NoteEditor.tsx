@@ -6,7 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Check, Loader2, Bold, Italic, Underline } from "lucide-react";
+import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter } from "lucide-react";
 
 interface Note {
   id: string;
