@@ -4,12 +4,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NoteEditor } from "@/components/NoteEditor";
-import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink } from "lucide-react";
+import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import jsPDF from "jspdf";
 
 interface Note {
   id: string;
@@ -88,6 +92,50 @@ const Notes = () => {
     return n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q);
   });
 
+  const sanitize = (s: string) =>
+    (s || "untitled").replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-").slice(0, 60) || "untitled";
+
+  const exportMarkdown = (n: Note) => {
+    const md = `# ${n.title || "Untitled"}\n\n${n.content || ""}\n`;
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${sanitize(n.title)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Markdown downloaded");
+  };
+
+  const exportPDF = (n: Note) => {
+    const doc = new jsPDF({ unit: "pt", format: "letter" });
+    const margin = 56;
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const maxW = pageW - margin * 2;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(20);
+    const titleLines = doc.splitTextToSize(n.title || "Untitled", maxW);
+    doc.text(titleLines, margin, margin);
+    let y = margin + titleLines.length * 24 + 12;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(11);
+    const lines = doc.splitTextToSize(n.content || "", maxW);
+    const lh = 16;
+    for (const line of lines) {
+      if (y > pageH - margin) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.text(line, margin, y);
+      y += lh;
+    }
+    doc.save(`${sanitize(n.title)}.pdf`);
+    toast.success("PDF downloaded");
+  };
+
   const active = notes.find((n) => n.id === activeId);
 
   return (
@@ -109,6 +157,23 @@ const Notes = () => {
           >
             <ExternalLink className="h-3 w-3" /> Main site
           </a>
+          {active && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <Download className="h-4 w-4 mr-1.5" /> Export
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => exportPDF(active)}>
+                  <FileDown className="h-4 w-4 mr-2" /> Download as PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => exportMarkdown(active)}>
+                  <FileText className="h-4 w-4 mr-2" /> Download as Markdown
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <span className="text-sm text-muted-foreground hidden sm:block">{user?.email}</span>
           <Button variant="ghost" size="sm" onClick={signOut}>
             <LogOut className="h-4 w-4 mr-1.5" /> Sign out
