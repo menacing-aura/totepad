@@ -36,6 +36,46 @@ export const NoteEditor = ({ note, onChange }: Props) => {
   const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
   const [font, setFont] = useState(FONTS[0].value);
   const [size, setSize] = useState("16");
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const stripHtml = (html: string) => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    return tmp.innerText;
+  };
+
+  const runAI = async (action: "summarize" | "improve" | "continue") => {
+    if (!editorRef.current) return;
+    const plain = stripHtml(editorRef.current.innerHTML).trim();
+    if (!plain && action !== "summarize") {
+      toast.error("Write something first");
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("notes-ai", {
+        body: { action, title, content: plain },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const out: string = data.text || "";
+      const html = out.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+      if (action === "improve") {
+        editorRef.current.innerHTML = html;
+      } else if (action === "continue") {
+        editorRef.current.innerHTML += `<br>${html}`;
+      } else {
+        editorRef.current.innerHTML += `<br><br><strong>Summary</strong><br>${html}`;
+      }
+      onContentInput();
+      toast.success("AI done");
+    } catch (e: any) {
+      toast.error(e.message || "AI request failed");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   const editorRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
   const skipNext = useRef(true);
