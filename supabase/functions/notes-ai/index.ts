@@ -1,0 +1,94 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+
+const MODEL = "google/gemini-3-flash-preview";
+
+const SYSTEM_PROMPTS: Record<string, string> = {
+  summarize:
+    "You summarize personal notes. Return a concise 3-5 bullet summary in markdown. No preamble.",
+  improve:
+    "You are an expert editor. Rewrite the note for clarity, grammar, and flow while preserving the author's voice and meaning. Return only the rewritten text — no commentary.",
+  continue:
+    "You continue writing personal notes in the same voice and style. Return only the new text to append (no repetition of existing content, no preamble).",
+  chat:
+    "You are a helpful assistant that answers questions about the user's personal notes. Be concise, cite note titles when relevant, and use markdown.",
+};
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  try {
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+
+    const { action, content, title, notes, messages } = await req.json();
+    if (!action || !SYSTEM_PROMPTS[action]) {
+      return new Response(JSON.stringify({ error: "Invalid action" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    let chatMessages: { role: string; content: string }[] = [
+      { role: "system", content: SYSTEM_PROMPTS[action] },
+    ];
+
+    if (action === "chat") {
+      const context = (notes ?? [])
+        .slice(0, 50)
+        .map((n: any) => `### ${n.title || "Untitled"}\n${(n.content || "").slice(0, 2000)}`)
+        .join("\n\n---\n\n");
+      chatMessages.push({
+        role: "system",
+        content: `User's notes:\n\n${context || "(no notes)"}`,
+      });
+      chatMessages.push(...(messages ?? []));
+    } else {
+      const text = `Title: ${title || "Untitled"}\n\n${content || ""}`.slice(0, 12000);
+      chatMessages.push({ role: "user", content: text });
+    }
+
+    const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ model: MODEL, messages: chatMessages }),
+    });
+
+    if (!resp.ok) {
+      if (resp.status === 429) {
+        return new Response(JSON.stringify({ error: "Rate limit exceeded. Try again shortly." }), {
+          status: 429,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (resp.status === 402) {
+        return new Response(JSON.stringify({ error: "AI credits exhausted. Add funds in Lovable workspace settings." }), {
+          status: 402,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const t = await resp.text();
+      console.error("AI gateway error", resp.status, t);
+      return new Response(JSON.stringify({ error: "AI gateway error" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const data = await resp.json();
+    const text: string = data.choices?.[0]?.message?.content ?? "";
+
+    return new Response(JSON.stringify({ text }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (e) {
+    console.error("notes-ai error:", e);
+    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
