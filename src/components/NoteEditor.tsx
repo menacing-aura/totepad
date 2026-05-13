@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, Bold, Italic, Underline } from "lucide-react";
 
 interface Note {
   id: string;
@@ -17,30 +20,41 @@ interface Props {
   onChange: (n: Note) => void;
 }
 
+const FONTS = [
+  { label: "Sans", value: "Inter, system-ui, sans-serif" },
+  { label: "Serif", value: "Fraunces, Georgia, serif" },
+  { label: "Mono", value: "ui-monospace, SFMono-Regular, Menlo, monospace" },
+];
+
+const SIZES = ["12", "14", "16", "18", "20", "24", "32"];
+
 export const NoteEditor = ({ note, onChange }: Props) => {
   const [title, setTitle] = useState(note.title);
-  const [content, setContent] = useState(note.content);
   const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
+  const [font, setFont] = useState(FONTS[0].value);
+  const [size, setSize] = useState("16");
+  const editorRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
   const skipNext = useRef(true);
+  const contentRef = useRef(note.content);
 
   useEffect(() => {
     setTitle(note.title);
-    setContent(note.content);
+    contentRef.current = note.content;
+    if (editorRef.current) {
+      // Render stored content. Supports both plain text (legacy) and HTML.
+      editorRef.current.innerHTML = note.content || "";
+    }
     skipNext.current = true;
   }, [note.id]);
 
-  useEffect(() => {
-    if (skipNext.current) {
-      skipNext.current = false;
-      return;
-    }
+  const scheduleSave = (nextTitle: string, nextContent: string) => {
     if (timer.current) window.clearTimeout(timer.current);
     setSaving("saving");
     timer.current = window.setTimeout(async () => {
       const { data, error } = await supabase
         .from("notes")
-        .update({ title: title.trim().slice(0, 200) || "Untitled", content })
+        .update({ title: nextTitle.trim().slice(0, 200) || "Untitled", content: nextContent })
         .eq("id", note.id)
         .select()
         .maybeSingle();
@@ -53,11 +67,48 @@ export const NoteEditor = ({ note, onChange }: Props) => {
       setSaving("saved");
       window.setTimeout(() => setSaving("idle"), 1500);
     }, 600);
-    return () => {
-      if (timer.current) window.clearTimeout(timer.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, content]);
+  };
+
+  const onTitleChange = (v: string) => {
+    setTitle(v);
+    if (skipNext.current) { skipNext.current = false; return; }
+    scheduleSave(v, contentRef.current);
+  };
+
+  const onContentInput = () => {
+    if (!editorRef.current) return;
+    contentRef.current = editorRef.current.innerHTML;
+    if (skipNext.current) { skipNext.current = false; return; }
+    scheduleSave(title, contentRef.current);
+  };
+
+  const exec = (cmd: string, value?: string) => {
+    editorRef.current?.focus();
+    document.execCommand(cmd, false, value);
+    onContentInput();
+  };
+
+  const applyFont = (v: string) => {
+    setFont(v);
+    exec("fontName", v);
+  };
+
+  const applySize = (v: string) => {
+    setSize(v);
+    editorRef.current?.focus();
+    // Use CSS font-size via styleWithCSS for precise px sizing
+    document.execCommand("styleWithCSS", false, "true");
+    document.execCommand("fontSize", false, "7"); // placeholder size 7
+    // Replace the inserted size attributes with CSS
+    const fonts = editorRef.current?.querySelectorAll('font[size="7"]');
+    fonts?.forEach((el) => {
+      const span = document.createElement("span");
+      span.style.fontSize = `${v}px`;
+      span.innerHTML = (el as HTMLElement).innerHTML;
+      el.parentNode?.replaceChild(span, el);
+    });
+    onContentInput();
+  };
 
   return (
     <div className="flex flex-col h-full">
@@ -70,20 +121,56 @@ export const NoteEditor = ({ note, onChange }: Props) => {
           {saving === "saved" && (<><Check className="h-3 w-3" /> Saved</>)}
         </span>
       </div>
+
+      {/* Formatting toolbar */}
+      <div className="flex items-center gap-2 flex-wrap px-6 md:px-10 py-2 border-b bg-secondary/30">
+        <Select value={font} onValueChange={applyFont}>
+          <SelectTrigger className="h-8 w-[120px] text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {FONTS.map((f) => (
+              <SelectItem key={f.value} value={f.value} style={{ fontFamily: f.value }}>
+                {f.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={size} onValueChange={applySize}>
+          <SelectTrigger className="h-8 w-[80px] text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {SIZES.map((s) => (
+              <SelectItem key={s} value={s}>{s}px</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <div className="w-px h-5 bg-border mx-1" />
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("bold")} title="Bold">
+          <Bold className="h-4 w-4" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("italic")} title="Italic">
+          <Italic className="h-4 w-4" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("underline")} title="Underline">
+          <Underline className="h-4 w-4" />
+        </Button>
+      </div>
+
       <div className="flex-1 overflow-auto px-6 md:px-10 py-8">
         <Input
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => onTitleChange(e.target.value)}
           placeholder="Untitled"
           maxLength={200}
           className="border-0 px-0 text-3xl md:text-4xl font-semibold focus-visible:ring-0 shadow-none mb-6 h-auto"
           style={{ fontFamily: "Fraunces, serif" }}
         />
-        <Textarea
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder="Start writing…"
-          className="border-0 px-0 resize-none focus-visible:ring-0 shadow-none min-h-[60vh] text-base leading-8 paper-lines"
+        <div
+          ref={editorRef}
+          contentEditable
+          suppressContentEditableWarning
+          onInput={onContentInput}
+          data-placeholder="Start writing…"
+          className="outline-none min-h-[60vh] text-base leading-8 paper-lines empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground"
+          style={{ fontFamily: font, fontSize: `${size}px` }}
         />
       </div>
     </div>
