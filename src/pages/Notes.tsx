@@ -4,12 +4,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NoteEditor } from "@/components/NoteEditor";
-import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink } from "lucide-react";
+import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import jsPDF from "jspdf";
 
 interface Note {
   id: string;
