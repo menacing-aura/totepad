@@ -155,7 +155,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-6 md:px-10 py-4 border-b">
+      <div className="flex items-center justify-between px-3 md:px-10 py-3 md:py-4 border-b">
         <span className="text-xs text-muted-foreground">
           Edited {new Date(note.updated_at).toLocaleString()}
         </span>
@@ -166,7 +166,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
       </div>
 
       {/* Formatting toolbar */}
-      <div className="flex items-center gap-2 flex-wrap px-6 md:px-10 py-2 border-b bg-secondary/30">
+      <div className="flex items-center gap-1.5 flex-wrap px-3 md:px-10 py-2 border-b bg-secondary/30 overflow-x-auto">
         <Select value={font} onValueChange={applyFont}>
           <SelectTrigger className="h-8 w-[120px] text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -252,13 +252,13 @@ export const NoteEditor = ({ note, onChange }: Props) => {
         </DropdownMenu>
       </div>
 
-      <div className="flex-1 overflow-auto px-6 md:px-10 py-8">
+      <div className="flex-1 overflow-auto px-4 md:px-10 py-5 md:py-8">
         <Input
           value={title}
           onChange={(e) => onTitleChange(e.target.value)}
           placeholder="Untitled"
           maxLength={200}
-          className="border-0 px-0 text-3xl md:text-4xl font-semibold focus-visible:ring-0 shadow-none mb-6 h-auto"
+          className="border-0 px-0 text-2xl md:text-4xl font-semibold focus-visible:ring-0 shadow-none mb-4 md:mb-6 h-auto"
           style={{ fontFamily: "Fraunces, serif" }}
         />
         <div
