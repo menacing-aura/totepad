@@ -143,6 +143,90 @@ const Notes = () => {
 
   const active = notes.find((n) => n.id === activeId);
 
+  const handleSelect = (id: string) => {
+    setActiveId(id);
+    setSidebarOpen(false);
+  };
+
+  const renderSidebar = () => (
+    <>
+      <div className="p-3 space-y-2">
+        <Button onClick={() => { createNote(); setSidebarOpen(false); }} className="w-full" style={{ background: "var(--gradient-accent)" }}>
+          <Plus className="h-4 w-4 mr-1.5" /> New note
+        </Button>
+        <div className="relative">
+          <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search notes"
+            className="pl-9 bg-background"
+            maxLength={100}
+          />
+        </div>
+      </div>
+      <div className="flex-1 overflow-auto px-2 pb-3">
+        {loading ? (
+          <div className="text-sm text-muted-foreground text-center py-8">Loading…</div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-12 px-4">
+            <FileText className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
+            <p className="text-sm text-muted-foreground">
+              {notes.length === 0 ? "No notes yet. Create your first one!" : "No matches"}
+            </p>
+          </div>
+        ) : (
+          filtered.map((n) => (
+            <button
+              key={n.id}
+              onClick={() => handleSelect(n.id)}
+              className={`group w-full text-left p-3 rounded-lg mb-1 transition-colors ${
+                activeId === n.id ? "bg-card shadow-[var(--shadow-soft)]" : "hover:bg-card/60"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-medium text-sm truncate" style={{ fontFamily: "Fraunces, serif" }}>
+                    {n.title || "Untitled"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5">
+                    {n.content.slice(0, 60) || "No content"}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-wide">
+                    {new Date(n.updated_at).toLocaleDateString()}
+                  </p>
+                </div>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <span
+                      role="button"
+                      onClick={(e) => e.stopPropagation()}
+                      className="md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </span>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete this note?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => deleteNote(n.id)}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Top bar */}
