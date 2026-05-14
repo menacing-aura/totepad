@@ -6,7 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2, FileText as Summary, ChevronDown } from "lucide-react";
+import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2, FileText as Summary, ChevronDown, Heading2, Sticker } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -195,7 +195,13 @@ export const NoteEditor = ({ note, onChange }: Props) => {
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("underline")} title="Underline">
           <Underline className="h-4 w-4" />
         </Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("formatBlock", "H2")} title="Heading">
+          <Heading2 className="h-4 w-4" />
+        </Button>
         <div className="w-px h-5 bg-border mx-1" />
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { document.execCommand("styleWithCSS", false, "true"); exec("hiliteColor", "#fff59d"); }} title="Highlighter">
+          <Sticker className="h-4 w-4" />
+        </Button>
         <label className="inline-flex items-center gap-1 h-8 px-2 rounded-md hover:bg-accent cursor-pointer" title="Text color">
           <Type className="h-4 w-4" />
           <input
