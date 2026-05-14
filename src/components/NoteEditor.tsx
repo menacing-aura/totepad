@@ -186,6 +186,13 @@ export const NoteEditor = ({ note, onChange }: Props) => {
           </SelectContent>
         </Select>
         <div className="w-px h-5 bg-border mx-1" />
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("undo")} title="Undo">
+          <Undo2 className="h-4 w-4" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("redo")} title="Redo">
+          <Redo2 className="h-4 w-4" />
+        </Button>
+        <div className="w-px h-5 bg-border mx-1" />
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("bold")} title="Bold">
           <Bold className="h-4 w-4" />
         </Button>
