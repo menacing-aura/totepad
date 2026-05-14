@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NoteEditor } from "@/components/NoteEditor";
 import { AIChatDialog } from "@/components/AIChatDialog";
-import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown } from "lucide-react";
+import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown, Menu } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -31,6 +33,8 @@ const Notes = () => {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     document.title = "TOTE NOTEPAD — Your notes";
@@ -139,17 +143,113 @@ const Notes = () => {
 
   const active = notes.find((n) => n.id === activeId);
 
+  const handleSelect = (id: string) => {
+    setActiveId(id);
+    setSidebarOpen(false);
+  };
+
+  const renderSidebar = () => (
+    <>
+      <div className="p-3 space-y-2">
+        <Button onClick={() => { createNote(); setSidebarOpen(false); }} className="w-full" style={{ background: "var(--gradient-accent)" }}>
+          <Plus className="h-4 w-4 mr-1.5" /> New note
+        </Button>
+        <div className="relative">
+          <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search notes"
+            className="pl-9 bg-background"
+            maxLength={100}
+          />
+        </div>
+      </div>
+      <div className="flex-1 overflow-auto px-2 pb-3">
+        {loading ? (
+          <div className="text-sm text-muted-foreground text-center py-8">Loading…</div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-12 px-4">
+            <FileText className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
+            <p className="text-sm text-muted-foreground">
+              {notes.length === 0 ? "No notes yet. Create your first one!" : "No matches"}
+            </p>
+          </div>
+        ) : (
+          filtered.map((n) => (
+            <button
+              key={n.id}
+              onClick={() => handleSelect(n.id)}
+              className={`group w-full text-left p-3 rounded-lg mb-1 transition-colors ${
+                activeId === n.id ? "bg-card shadow-[var(--shadow-soft)]" : "hover:bg-card/60"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-medium text-sm truncate" style={{ fontFamily: "Fraunces, serif" }}>
+                    {n.title || "Untitled"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground truncate mt-0.5">
+                    {n.content.slice(0, 60) || "No content"}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-wide">
+                    {new Date(n.updated_at).toLocaleDateString()}
+                  </p>
+                </div>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <span
+                      role="button"
+                      onClick={(e) => e.stopPropagation()}
+                      className="md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </span>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete this note?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This action cannot be undone.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => deleteNote(n.id)}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </button>
+          ))
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Top bar */}
-      <header className="h-16 border-b-2 flex items-center justify-between px-4 md:px-6 bg-card">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shadow-[var(--shadow-soft)]">
+      <header className="h-16 border-b-2 flex items-center justify-between px-3 md:px-6 bg-card gap-2">
+        <div className="flex items-center gap-2 md:gap-3 min-w-0">
+          {isMobile && (
+            <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="p-0 w-80 flex flex-col bg-secondary/30">
+                {renderSidebar()}
+              </SheetContent>
+            </Sheet>
+          )}
+          <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shadow-[var(--shadow-soft)] shrink-0">
             <BookOpen className="h-4 w-4 text-primary-foreground" />
           </div>
-          <span className="font-display font-bold text-xl tracking-tight">TOTE NOTEPAD</span>
+          <span className="font-display font-bold text-base md:text-xl tracking-tight truncate">TOTE NOTEPAD</span>
         </div>
-        <div className="flex items-center gap-2 md:gap-3">
+        <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
           <a
             href="https://syntaxoverride.base44.app/"
             target="_blank"
@@ -162,8 +262,9 @@ const Notes = () => {
           {active && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm">
-                  <Download className="h-4 w-4 mr-1.5" /> Export
+                <Button variant="outline" size="sm" className="px-2 md:px-3">
+                  <Download className="h-4 w-4 md:mr-1.5" />
+                  <span className="hidden md:inline">Export</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -176,91 +277,20 @@ const Notes = () => {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <span className="text-sm text-muted-foreground hidden sm:block">{user?.email}</span>
-          <Button variant="ghost" size="sm" onClick={signOut}>
-            <LogOut className="h-4 w-4 mr-1.5" /> Sign out
+          <span className="text-sm text-muted-foreground hidden lg:block">{user?.email}</span>
+          <Button variant="ghost" size="sm" onClick={signOut} className="px-2 md:px-3">
+            <LogOut className="h-4 w-4 md:mr-1.5" />
+            <span className="hidden md:inline">Sign out</span>
           </Button>
         </div>
       </header>
 
       <div className="flex-1 flex overflow-hidden">
-        {/* Sidebar */}
-        <aside className="w-72 md:w-80 border-r flex flex-col bg-secondary/30">
-          <div className="p-3 space-y-2">
-            <Button onClick={createNote} className="w-full" style={{ background: "var(--gradient-accent)" }}>
-              <Plus className="h-4 w-4 mr-1.5" /> New note
-            </Button>
-            <div className="relative">
-              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search notes"
-                className="pl-9 bg-background"
-                maxLength={100}
-              />
-            </div>
-          </div>
-          <div className="flex-1 overflow-auto px-2 pb-3">
-            {loading ? (
-              <div className="text-sm text-muted-foreground text-center py-8">Loading…</div>
-            ) : filtered.length === 0 ? (
-              <div className="text-center py-12 px-4">
-                <FileText className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
-                <p className="text-sm text-muted-foreground">
-                  {notes.length === 0 ? "No notes yet. Create your first one!" : "No matches"}
-                </p>
-              </div>
-            ) : (
-              filtered.map((n) => (
-                <button
-                  key={n.id}
-                  onClick={() => setActiveId(n.id)}
-                  className={`group w-full text-left p-3 rounded-lg mb-1 transition-colors ${
-                    activeId === n.id ? "bg-card shadow-[var(--shadow-soft)]" : "hover:bg-card/60"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="font-medium text-sm truncate" style={{ fontFamily: "Fraunces, serif" }}>
-                        {n.title || "Untitled"}
-                      </h3>
-                      <p className="text-xs text-muted-foreground truncate mt-0.5">
-                        {n.content.slice(0, 60) || "No content"}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-wide">
-                        {new Date(n.updated_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <span
-                          role="button"
-                          onClick={(e) => e.stopPropagation()}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </span>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Delete this note?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            This action cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => deleteNote(n.id)}>Delete</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
-        </aside>
+        {!isMobile && (
+          <aside className="w-72 md:w-80 border-r flex flex-col bg-secondary/30">
+            {renderSidebar()}
+          </aside>
+        )}
 
         {/* Editor */}
         <section className="flex-1 overflow-hidden bg-card">
