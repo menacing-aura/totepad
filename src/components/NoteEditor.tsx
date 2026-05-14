@@ -6,7 +6,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2, FileText as Summary, ChevronDown, Heading2, Sticker } from "lucide-react";
+import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2, FileText as Summary, ChevronDown, Heading2, Sticker, Undo2, Redo2 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
