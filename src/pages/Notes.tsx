@@ -146,12 +146,24 @@ const Notes = () => {
   return (
     <div className="h-screen flex flex-col bg-background">
       {/* Top bar */}
-      <header className="h-16 border-b-2 flex items-center justify-between px-4 md:px-6 bg-card">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shadow-[var(--shadow-soft)]">
+      <header className="h-16 border-b-2 flex items-center justify-between px-3 md:px-6 bg-card gap-2">
+        <div className="flex items-center gap-2 md:gap-3 min-w-0">
+          {isMobile && (
+            <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="p-0 w-80 flex flex-col bg-secondary/30">
+                {renderSidebar()}
+              </SheetContent>
+            </Sheet>
+          )}
+          <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shadow-[var(--shadow-soft)] shrink-0">
             <BookOpen className="h-4 w-4 text-primary-foreground" />
           </div>
-          <span className="font-display font-bold text-xl tracking-tight">TOTE NOTEPAD</span>
+          <span className="font-display font-bold text-base md:text-xl tracking-tight truncate">TOTE NOTEPAD</span>
         </div>
         <div className="flex items-center gap-2 md:gap-3">
           <a
