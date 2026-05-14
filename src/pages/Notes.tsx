@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NoteEditor } from "@/components/NoteEditor";
 import { AIChatDialog } from "@/components/AIChatDialog";
-import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown } from "lucide-react";
+import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown, Menu } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
