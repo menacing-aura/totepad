@@ -271,6 +271,17 @@ export const NoteEditor = ({ note, onChange }: Props) => {
             <DropdownMenuItem onClick={() => runAI("continue")}>
               <Sparkles className="h-4 w-4 mr-2" /> Continue writing
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={generateImage}>
+              <ImageIcon className="h-4 w-4 mr-2" /> Generate image
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={deepThinking}
+              onCheckedChange={(v) => setDeepThinking(!!v)}
+              onSelect={(e) => e.preventDefault()}
+            >
+              <Brain className="h-4 w-4 mr-2" /> Deeper thinking
+            </DropdownMenuCheckboxItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
