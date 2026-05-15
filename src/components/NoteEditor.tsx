@@ -37,6 +37,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
   const [font, setFont] = useState(FONTS[0].value);
   const [size, setSize] = useState("16");
   const [aiLoading, setAiLoading] = useState(false);
+  const [deepThinking, setDeepThinking] = useState(false);
 
   const stripHtml = (html: string) => {
     const tmp = document.createElement("div");
