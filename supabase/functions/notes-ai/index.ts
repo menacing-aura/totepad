@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const MODEL = "openai/gpt-5";
+const IMAGE_MODEL = "google/gemini-2.5-flash-image";
 
 const SYSTEM_PROMPTS: Record<string, string> = {
   summarize:
