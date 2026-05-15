@@ -55,7 +55,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
     setAiLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("notes-ai", {
-        body: { action, title, content: plain },
+        body: { action, title, content: plain, deep: deepThinking },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -69,9 +69,31 @@ export const NoteEditor = ({ note, onChange }: Props) => {
         editorRef.current.innerHTML += `<br><br><strong>Summary</strong><br>${html}`;
       }
       onContentInput();
-      toast.success("AI done");
+      toast.success(deepThinking ? "AI done (deep)" : "AI done");
     } catch (e: any) {
       toast.error(e.message || "AI request failed");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const generateImage = async () => {
+    const prompt = window.prompt("Describe the image to generate:");
+    if (!prompt?.trim() || !editorRef.current) return;
+    setAiLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("notes-ai", {
+        body: { action: "image", prompt: prompt.trim() },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const url: string = data.imageUrl || "";
+      if (!url) throw new Error("No image returned");
+      editorRef.current.innerHTML += `<br><img src="${url}" alt="${prompt.replace(/"/g, "&quot;")}" style="max-width:100%;border-radius:8px;margin:8px 0;" /><br>`;
+      onContentInput();
+      toast.success("Image inserted");
+    } catch (e: any) {
+      toast.error(e.message || "Image generation failed");
     } finally {
       setAiLoading(false);
     }
