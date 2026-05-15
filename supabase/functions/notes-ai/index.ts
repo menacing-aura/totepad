@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const MODEL = "openai/gpt-5";
+const IMAGE_MODEL = "google/gemini-2.5-flash-image";
 
 const SYSTEM_PROMPTS: Record<string, string> = {
   summarize:
@@ -21,10 +22,44 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    const { action, content, title, notes, messages } = await req.json();
-    if (!action || !SYSTEM_PROMPTS[action]) {
+    const { action, content, title, notes, messages, prompt, deep } = await req.json();
+    if (!action || (!SYSTEM_PROMPTS[action] && action !== "image")) {
       return new Response(JSON.stringify({ error: "Invalid action" }), {
         status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Image generation branch
+    if (action === "image") {
+      const imgPrompt = (prompt || "").toString().trim();
+      if (!imgPrompt) {
+        return new Response(JSON.stringify({ error: "Missing image prompt" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const imgResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: IMAGE_MODEL,
+          messages: [{ role: "user", content: imgPrompt }],
+          modalities: ["image", "text"],
+        }),
+      });
+      if (!imgResp.ok) {
+        if (imgResp.status === 429) return new Response(JSON.stringify({ error: "Rate limit exceeded. Try again shortly." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        if (imgResp.status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted. Add funds in Lovable workspace settings." }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        const t = await imgResp.text();
+        console.error("Image gen error", imgResp.status, t);
+        return new Response(JSON.stringify({ error: "Image generation failed" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const imgData = await imgResp.json();
+      const imageUrl = imgData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
+      if (!imageUrl) {
+        return new Response(JSON.stringify({ error: "No image returned" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      return new Response(JSON.stringify({ imageUrl }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -48,13 +83,16 @@ serve(async (req) => {
       chatMessages.push({ role: "user", content: text });
     }
 
+    const body: any = { model: MODEL, messages: chatMessages };
+    if (deep) body.reasoning = { effort: "high" };
+
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${LOVABLE_API_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ model: MODEL, messages: chatMessages }),
+      body: JSON.stringify(body),
     });
 
     if (!resp.ok) {

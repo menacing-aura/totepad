@@ -6,9 +6,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2, FileText as Summary, ChevronDown, Heading2, Sticker, Undo2, Redo2 } from "lucide-react";
+import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2, FileText as Summary, ChevronDown, Heading2, Sticker, Undo2, Redo2, Image as ImageIcon, Brain } from "lucide-react";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
 interface Note {
@@ -37,6 +37,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
   const [font, setFont] = useState(FONTS[0].value);
   const [size, setSize] = useState("16");
   const [aiLoading, setAiLoading] = useState(false);
+  const [deepThinking, setDeepThinking] = useState(false);
 
   const stripHtml = (html: string) => {
     const tmp = document.createElement("div");
@@ -54,7 +55,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
     setAiLoading(true);
     try {
       const { data, error } = await supabase.functions.invoke("notes-ai", {
-        body: { action, title, content: plain },
+        body: { action, title, content: plain, deep: deepThinking },
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
@@ -68,9 +69,31 @@ export const NoteEditor = ({ note, onChange }: Props) => {
         editorRef.current.innerHTML += `<br><br><strong>Summary</strong><br>${html}`;
       }
       onContentInput();
-      toast.success("AI done");
+      toast.success(deepThinking ? "AI done (deep)" : "AI done");
     } catch (e: any) {
       toast.error(e.message || "AI request failed");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const generateImage = async () => {
+    const prompt = window.prompt("Describe the image to generate:");
+    if (!prompt?.trim() || !editorRef.current) return;
+    setAiLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("notes-ai", {
+        body: { action: "image", prompt: prompt.trim() },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const url: string = data.imageUrl || "";
+      if (!url) throw new Error("No image returned");
+      editorRef.current.innerHTML += `<br><img src="${url}" alt="${prompt.replace(/"/g, "&quot;")}" style="max-width:100%;border-radius:8px;margin:8px 0;" /><br>`;
+      onContentInput();
+      toast.success("Image inserted");
+    } catch (e: any) {
+      toast.error(e.message || "Image generation failed");
     } finally {
       setAiLoading(false);
     }
@@ -248,6 +271,17 @@ export const NoteEditor = ({ note, onChange }: Props) => {
             <DropdownMenuItem onClick={() => runAI("continue")}>
               <Sparkles className="h-4 w-4 mr-2" /> Continue writing
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={generateImage}>
+              <ImageIcon className="h-4 w-4 mr-2" /> Generate image
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={deepThinking}
+              onCheckedChange={(v) => setDeepThinking(!!v)}
+              onSelect={(e) => e.preventDefault()}
+            >
+              <Brain className="h-4 w-4 mr-2" /> Deeper thinking
+            </DropdownMenuCheckboxItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
