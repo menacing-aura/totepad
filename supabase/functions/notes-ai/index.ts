@@ -84,7 +84,7 @@ serve(async (req) => {
     }
 
     const body: any = { model: MODEL, messages: chatMessages };
-    if (deep) body.reasoning = { effort: "high" };
+    if (deep) body.reasoning_effort = "high";
 
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
