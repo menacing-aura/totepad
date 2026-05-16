@@ -1,0 +1,13 @@
+# TOTE NOTEPAD
+
+> A bold, private notepad. Capture ideas, drafts, and lists with an AI assistant that knows your notes.
+
+TOTE NOTEPAD is a personal notes app with rich-text editing, AI summarize/improve/continue, AI image generation, full-text search, pin & sort, dark mode, and PDF/Markdown export.
+
+## Pages
+- [Home](/): Landing page
+- [Notes](/): Your private notepad workspace (after sign-in)
+- [Sign in](/auth): Email + Google authentication
+
+## Optional
+- [Main site](https://syntaxoverride.base44.app/): Author's main site
