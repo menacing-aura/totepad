@@ -176,16 +176,24 @@ export const NoteEditor = ({ note, onChange }: Props) => {
     onContentInput();
   };
 
+  const plainText = stripHtml(contentRef.current || "");
+  const wordCount = plainText.trim() ? plainText.trim().split(/\s+/).length : 0;
+  const charCount = plainText.length;
+  const readMinutes = Math.max(1, Math.round(wordCount / 200));
+
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center justify-between px-3 md:px-10 py-3 md:py-4 border-b">
         <span className="text-xs text-muted-foreground">
           Edited {new Date(note.updated_at).toLocaleString()}
         </span>
-        <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-          {saving === "saving" && (<><Loader2 className="h-3 w-3 animate-spin" /> Saving…</>)}
-          {saving === "saved" && (<><Check className="h-3 w-3" /> Saved</>)}
-        </span>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="hidden sm:inline">{wordCount} words · {charCount} chars · {readMinutes} min read</span>
+          <span className="flex items-center gap-1.5">
+            {saving === "saving" && (<><Loader2 className="h-3 w-3 animate-spin" /> Saving…</>)}
+            {saving === "saved" && (<><Check className="h-3 w-3" /> Saved</>)}
+          </span>
+        </div>
       </div>
 
       {/* Formatting toolbar */}

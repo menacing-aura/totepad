@@ -1,0 +1,12 @@
+{
+  "name": "TOTE NOTEPAD",
+  "short_name": "TOTE",
+  "description": "A bold, private notepad with an AI assistant.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f1e6",
+  "theme_color": "#0d0d12",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
