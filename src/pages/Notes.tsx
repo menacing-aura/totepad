@@ -1,11 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { useTheme } from "@/hooks/useTheme";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NoteEditor } from "@/components/NoteEditor";
 import { AIChatDialog } from "@/components/AIChatDialog";
-import { BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown, Menu } from "lucide-react";
+import { KeyboardShortcutsDialog } from "@/components/KeyboardShortcutsDialog";
+import {
+  BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown,
+  Menu, Pin, PinOff, Moon, Sun, Settings, Keyboard, ArrowUpDown,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -14,8 +19,9 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import jsPDF from "jspdf";
 
 interface Note {
@@ -25,33 +31,43 @@ interface Note {
   updated_at: string;
   created_at: string;
   user_id: string;
+  pinned: boolean;
 }
+
+type SortMode = "updated" | "created" | "alpha";
 
 const Notes = () => {
   const { user, signOut } = useAuth();
+  const { theme, toggle: toggleTheme } = useTheme();
   const [notes, setNotes] = useState<Note[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [sortMode, setSortMode] = useState<SortMode>(() => (localStorage.getItem("sortMode") as SortMode) || "updated");
   const isMobile = useIsMobile();
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.title = "TOTE NOTEPAD — Your notes";
     load();
   }, []);
 
+  useEffect(() => { localStorage.setItem("sortMode", sortMode); }, [sortMode]);
+
   const load = async () => {
     const { data, error } = await supabase
       .from("notes")
       .select("*")
+      .order("pinned", { ascending: false })
       .order("updated_at", { ascending: false });
     if (error) {
       toast.error("Failed to load notes");
       setLoading(false);
       return;
     }
-    setNotes(data as Note[]);
+    setNotes((data as Note[]) || []);
     setActiveId((prev) => prev ?? data?.[0]?.id ?? null);
     setLoading(false);
   };
@@ -83,25 +99,63 @@ const Notes = () => {
     toast.success("Note deleted");
   };
 
-  const updateNote = (n: Note) => {
-    setNotes((prev) => {
-      const next = prev.map((p) => (p.id === n.id ? n : p));
-      next.sort((a, b) => +new Date(b.updated_at) - +new Date(a.updated_at));
-      return next;
-    });
+  const togglePin = async (n: Note) => {
+    const newPinned = !n.pinned;
+    setNotes((prev) => prev.map((p) => (p.id === n.id ? { ...p, pinned: newPinned } : p)));
+    const { error } = await supabase.from("notes").update({ pinned: newPinned }).eq("id", n.id);
+    if (error) {
+      toast.error("Could not update pin");
+      setNotes((prev) => prev.map((p) => (p.id === n.id ? { ...p, pinned: n.pinned } : p)));
+      return;
+    }
+    toast.success(newPinned ? "Pinned" : "Unpinned");
   };
 
-  const filtered = notes.filter((n) => {
-    const q = search.trim().toLowerCase();
-    if (!q) return true;
-    return n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q);
-  });
+  const updateNote = (n: Note) => {
+    setNotes((prev) => prev.map((p) => (p.id === n.id ? { ...p, ...n } : p)));
+  };
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (!mod) return;
+      if (e.key === "n" && !e.shiftKey) {
+        e.preventDefault(); createNote();
+      } else if (e.key === "k") {
+        e.preventDefault(); searchRef.current?.focus();
+      } else if (e.key === "/") {
+        e.preventDefault(); setShortcutsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [user]);
+
+  const filtered = notes
+    .filter((n) => {
+      const q = search.trim().toLowerCase();
+      if (!q) return true;
+      return n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q);
+    })
+    .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      if (sortMode === "alpha") return (a.title || "").localeCompare(b.title || "");
+      if (sortMode === "created") return +new Date(b.created_at) - +new Date(a.created_at);
+      return +new Date(b.updated_at) - +new Date(a.updated_at);
+    });
 
   const sanitize = (s: string) =>
     (s || "untitled").replace(/[^a-z0-9-_ ]/gi, "").trim().replace(/\s+/g, "-").slice(0, 60) || "untitled";
 
+  const stripHtml = (html: string) => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    return tmp.innerText;
+  };
+
   const exportMarkdown = (n: Note) => {
-    const md = `# ${n.title || "Untitled"}\n\n${n.content || ""}\n`;
+    const md = `# ${n.title || "Untitled"}\n\n${stripHtml(n.content || "")}\n`;
     const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -127,13 +181,10 @@ const Notes = () => {
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(11);
-    const lines = doc.splitTextToSize(n.content || "", maxW);
+    const lines = doc.splitTextToSize(stripHtml(n.content || ""), maxW);
     const lh = 16;
     for (const line of lines) {
-      if (y > pageH - margin) {
-        doc.addPage();
-        y = margin;
-      }
+      if (y > pageH - margin) { doc.addPage(); y = margin; }
       doc.text(line, margin, y);
       y += lh;
     }
@@ -157,17 +208,46 @@ const Notes = () => {
         <div className="relative">
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={searchRef}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search notes"
+            placeholder="Search notes (Ctrl+K)"
             className="pl-9 bg-background"
             maxLength={100}
           />
         </div>
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            {filtered.length} note{filtered.length !== 1 ? "s" : ""}
+          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-7 text-xs gap-1">
+                <ArrowUpDown className="h-3 w-3" /> Sort
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={sortMode} onValueChange={(v) => setSortMode(v as SortMode)}>
+                <DropdownMenuRadioItem value="updated">Last edited</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="created">Date created</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="alpha">Title (A–Z)</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
       <div className="flex-1 overflow-auto px-2 pb-3">
         {loading ? (
-          <div className="text-sm text-muted-foreground text-center py-8">Loading…</div>
+          <div className="space-y-2 px-1">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="p-3 rounded-lg space-y-2">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-3 w-full" />
+                <Skeleton className="h-2 w-1/3" />
+              </div>
+            ))}
+          </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-12 px-4">
             <FileText className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
@@ -186,39 +266,48 @@ const Notes = () => {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-medium text-sm truncate" style={{ fontFamily: "Fraunces, serif" }}>
+                  <h3 className="font-medium text-sm truncate flex items-center gap-1.5" style={{ fontFamily: "Fraunces, serif" }}>
+                    {n.pinned && <Pin className="h-3 w-3 text-accent shrink-0 fill-current" />}
                     {n.title || "Untitled"}
                   </h3>
                   <p className="text-xs text-muted-foreground truncate mt-0.5">
-                    {n.content.slice(0, 60) || "No content"}
+                    {stripHtml(n.content).slice(0, 60) || "No content"}
                   </p>
                   <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-wide">
                     {new Date(n.updated_at).toLocaleDateString()}
                   </p>
                 </div>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <span
-                      role="button"
-                      onClick={(e) => e.stopPropagation()}
-                      className="md:opacity-0 md:group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </span>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete this note?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This action cannot be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => deleteNote(n.id)}>Delete</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                <div className="flex items-center gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                  <span
+                    role="button"
+                    onClick={(e) => { e.stopPropagation(); togglePin(n); }}
+                    className="p-1 rounded hover:bg-accent/10 text-muted-foreground hover:text-foreground cursor-pointer"
+                    title={n.pinned ? "Unpin" : "Pin"}
+                  >
+                    {n.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                  </span>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <span
+                        role="button"
+                        onClick={(e) => e.stopPropagation()}
+                        className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </span>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete this note?</AlertDialogTitle>
+                        <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => deleteNote(n.id)}>Delete</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
               </div>
             </button>
           ))
@@ -229,6 +318,8 @@ const Notes = () => {
 
   return (
     <div className="h-screen flex flex-col bg-background">
+      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+
       {/* Top bar */}
       <header className="h-16 border-b-2 flex items-center justify-between px-3 md:px-6 bg-card gap-2">
         <div className="flex items-center gap-2 md:gap-3 min-w-0">
@@ -277,11 +368,31 @@ const Notes = () => {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <span className="text-sm text-muted-foreground hidden lg:block">{user?.email}</span>
-          <Button variant="ghost" size="sm" onClick={signOut} className="px-2 md:px-3">
-            <LogOut className="h-4 w-4 md:mr-1.5" />
-            <span className="hidden md:inline">Sign out</span>
+          <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-9 w-9" title="Toggle theme">
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-9 w-9" title="Settings">
+                <Settings className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel className="truncate">{user?.email}</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>
+                <Keyboard className="h-4 w-4 mr-2" /> Keyboard shortcuts
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={toggleTheme}>
+                {theme === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}
+                Toggle {theme === "dark" ? "light" : "dark"} mode
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={signOut}>
+                <LogOut className="h-4 w-4 mr-2" /> Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
