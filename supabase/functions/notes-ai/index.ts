@@ -2,8 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const MODEL = "deepseek/deepseek-chat-v3.1:free";
-const DEEP_MODEL = "deepseek/deepseek-r1:free";
+const MODEL = "meta-llama/llama-3.3-70b-instruct:free";
+const DEEP_MODEL = "deepseek/deepseek-r1-0528:free";
 const IMAGE_MODEL = "google/gemini-2.5-flash-image";
 
 const SYSTEM_PROMPTS: Record<string, string> = {
