@@ -1,7 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
-const MODEL = "openai/gpt-5";
+const MODEL = "deepseek/deepseek-chat-v3.1:free";
+const DEEP_MODEL = "deepseek/deepseek-r1:free";
 const IMAGE_MODEL = "google/gemini-2.5-flash-image";
 
 const SYSTEM_PROMPTS: Record<string, string> = {
@@ -20,6 +21,7 @@ serve(async (req) => {
 
   try {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
     const { action, content, title, notes, messages, prompt, deep } = await req.json();
@@ -83,14 +85,24 @@ serve(async (req) => {
       chatMessages.push({ role: "user", content: text });
     }
 
-    const body: any = { model: MODEL, messages: chatMessages };
-    if (deep) body.reasoning_effort = "high";
+    const useOpenRouter = !!OPENROUTER_API_KEY;
+    const body: any = {
+      model: useOpenRouter ? (deep ? DEEP_MODEL : MODEL) : "openai/gpt-5",
+      messages: chatMessages,
+    };
+    if (!useOpenRouter && deep) body.reasoning_effort = "high";
 
-    const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const endpoint = useOpenRouter
+      ? "https://openrouter.ai/api/v1/chat/completions"
+      : "https://ai.gateway.lovable.dev/v1/chat/completions";
+    const authKey = useOpenRouter ? OPENROUTER_API_KEY : LOVABLE_API_KEY;
+
+    const resp = await fetch(endpoint, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        Authorization: `Bearer ${authKey}`,
         "Content-Type": "application/json",
+        ...(useOpenRouter ? { "HTTP-Referer": "https://tote-note.lovable.app", "X-Title": "TOTE NOTEPAD" } : {}),
       },
       body: JSON.stringify(body),
     });
