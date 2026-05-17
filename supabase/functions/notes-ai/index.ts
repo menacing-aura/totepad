@@ -40,11 +40,21 @@ serve(async (req) => {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const imgResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      if (!OPENROUTER_API_KEY) {
+        return new Response(JSON.stringify({ error: "Image generation unavailable on free models." }), {
+          status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const imgResp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
-        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://tote-note.lovable.app",
+          "X-Title": "TOTE NOTEPAD",
+        },
         body: JSON.stringify({
-          model: IMAGE_MODEL,
+          model: "google/gemini-2.5-flash-image-preview",
           messages: [{ role: "user", content: imgPrompt }],
           modalities: ["image", "text"],
         }),
