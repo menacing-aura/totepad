@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const MODEL = "deepseek/deepseek-chat-v3.1:free";
 const DEEP_MODEL = "deepseek/deepseek-r1:free";
@@ -24,7 +25,35 @@ serve(async (req) => {
     const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
 
-    const { action, content, title, notes, messages, prompt, deep } = await req.json();
+    // Auth check
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const supabaseAuth = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: authHeader } } }
+    );
+    const { data: claimsData, error: authError } = await supabaseAuth.auth.getClaims(
+      authHeader.replace("Bearer ", "")
+    );
+    if (authError || !claimsData?.claims) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Limit raw body size (~64KB)
+    const rawBody = await req.text();
+    if (rawBody.length > 64_000) {
+      return new Response(JSON.stringify({ error: "Payload too large" }), {
+        status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const { action, content, title, notes, messages, prompt, deep } = JSON.parse(rawBody);
     if (!action || (!SYSTEM_PROMPTS[action] && action !== "image")) {
       return new Response(JSON.stringify({ error: "Invalid action" }), {
         status: 400,
@@ -34,7 +63,7 @@ serve(async (req) => {
 
     // Image generation branch
     if (action === "image") {
-      const imgPrompt = (prompt || "").toString().trim();
+      const imgPrompt = (prompt || "").toString().trim().slice(0, 2000);
       if (!imgPrompt) {
         return new Response(JSON.stringify({ error: "Missing image prompt" }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -81,17 +110,23 @@ serve(async (req) => {
     ];
 
     if (action === "chat") {
-      const context = (notes ?? [])
-        .slice(0, 50)
-        .map((n: any) => `### ${n.title || "Untitled"}\n${(n.content || "").slice(0, 2000)}`)
+      const context = (Array.isArray(notes) ? notes : [])
+        .slice(0, 30)
+        .map((n: any) => `### ${String(n.title || "Untitled").slice(0, 200)}\n${String(n.content || "").slice(0, 2000)}`)
         .join("\n\n---\n\n");
       chatMessages.push({
         role: "system",
         content: `User's notes:\n\n${context || "(no notes)"}`,
       });
-      chatMessages.push(...(messages ?? []));
+      const safeMessages = (Array.isArray(messages) ? messages : [])
+        .slice(-30)
+        .map((m: any) => ({
+          role: m?.role === "assistant" ? "assistant" : "user",
+          content: String(m?.content ?? "").slice(0, 4000),
+        }));
+      chatMessages.push(...safeMessages);
     } else {
-      const text = `Title: ${title || "Untitled"}\n\n${content || ""}`.slice(0, 12000);
+      const text = `Title: ${String(title || "Untitled").slice(0, 200)}\n\n${String(content || "")}`.slice(0, 12000);
       chatMessages.push({ role: "user", content: text });
     }
 
