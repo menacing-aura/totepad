@@ -135,7 +135,7 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: "No image returned" }), { status: 500, headers: jsonHeaders });
       }
       return new Response(JSON.stringify({ imageUrl }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: jsonHeaders,
       });
     }
 
