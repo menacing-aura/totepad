@@ -22,9 +22,16 @@ async function callTextModel(
     const resp = await fetch(endpoint, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${authKey}`,
         "Content-Type": "application/json",
-        ...(useOpenRouter ? { "HTTP-Referer": "https://tote-note.lovable.app", "X-Title": "TOTE NOTEPAD" } : {}),
+        ...(useOpenRouter
+          ? {
+              Authorization: `Bearer ${authKey}`,
+              "HTTP-Referer": "https://tote-note.lovable.app",
+              "X-Title": "TOTE NOTEPAD",
+            }
+          : {
+              "Lovable-API-Key": authKey,
+            }),
       },
       body: JSON.stringify(body),
     });
