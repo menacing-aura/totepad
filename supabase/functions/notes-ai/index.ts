@@ -6,6 +6,47 @@ const MODEL = "meta-llama/llama-3.3-70b-instruct:free";
 const DEEP_MODEL = "deepseek/deepseek-r1-0528:free";
 const IMAGE_MODEL = "google/gemini-2.5-flash-image";
 
+const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function callTextModel(
+  endpoint: string,
+  authKey: string,
+  body: Record<string, unknown>,
+  useOpenRouter: boolean,
+) {
+  let lastResponse: Response | null = null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(useOpenRouter
+          ? {
+              Authorization: `Bearer ${authKey}`,
+              "HTTP-Referer": "https://tote-note.lovable.app",
+              "X-Title": "TOTE NOTEPAD",
+            }
+          : {
+              "Lovable-API-Key": authKey,
+            }),
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (resp.status !== 429) return resp;
+
+    lastResponse = resp;
+    if (attempt === 0) {
+      await sleep(1200);
+    }
+  }
+
+  return lastResponse!;
+}
+
 const SYSTEM_PROMPTS: Record<string, string> = {
   summarize:
     "You summarize personal notes. Return a concise 3-5 bullet summary in markdown. No preamble.",
@@ -28,8 +69,8 @@ serve(async (req) => {
     // Auth check
     const authHeader = req.headers.get("Authorization");
     if (!authHeader?.startsWith("Bearer ")) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401, headers: jsonHeaders,
       });
     }
     const supabaseAuth = createClient(
@@ -41,23 +82,23 @@ serve(async (req) => {
       authHeader.replace("Bearer ", "")
     );
     if (authError || !claimsData?.claims) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401, headers: jsonHeaders,
       });
     }
 
     // Limit raw body size (~64KB)
     const rawBody = await req.text();
     if (rawBody.length > 64_000) {
-      return new Response(JSON.stringify({ error: "Payload too large" }), {
-        status: 413, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        return new Response(JSON.stringify({ error: "Payload too large" }), {
+          status: 413, headers: jsonHeaders,
       });
     }
     const { action, content, title, notes, messages, prompt, deep } = JSON.parse(rawBody);
     if (!action || (!SYSTEM_PROMPTS[action] && action !== "image")) {
       return new Response(JSON.stringify({ error: "Invalid action" }), {
         status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: jsonHeaders,
       });
     }
 
@@ -66,12 +107,12 @@ serve(async (req) => {
       const imgPrompt = (prompt || "").toString().trim().slice(0, 2000);
       if (!imgPrompt) {
         return new Response(JSON.stringify({ error: "Missing image prompt" }), {
-          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 400, headers: jsonHeaders,
         });
       }
       if (!OPENROUTER_API_KEY) {
-        return new Response(JSON.stringify({ error: "Image generation unavailable on free models." }), {
-          status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          return new Response(JSON.stringify({ error: "Image generation unavailable on free models." }), {
+           status: 503, headers: jsonHeaders,
         });
       }
       const imgResp = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -89,19 +130,19 @@ serve(async (req) => {
         }),
       });
       if (!imgResp.ok) {
-        if (imgResp.status === 429) return new Response(JSON.stringify({ error: "Rate limit exceeded. Try again shortly." }), { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-        if (imgResp.status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted. Add funds in Lovable workspace settings." }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        if (imgResp.status === 429) return new Response(JSON.stringify({ error: "Rate limit exceeded. Try again shortly." }), { status: 429, headers: jsonHeaders });
+        if (imgResp.status === 402) return new Response(JSON.stringify({ error: "AI credits exhausted. Add funds in Lovable workspace settings." }), { status: 402, headers: jsonHeaders });
         const t = await imgResp.text();
         console.error("Image gen error", imgResp.status, t);
-        return new Response(JSON.stringify({ error: "Image generation failed" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: "Image generation failed" }), { status: 500, headers: jsonHeaders });
       }
       const imgData = await imgResp.json();
       const imageUrl = imgData.choices?.[0]?.message?.images?.[0]?.image_url?.url;
       if (!imageUrl) {
-        return new Response(JSON.stringify({ error: "No image returned" }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ error: "No image returned" }), { status: 500, headers: jsonHeaders });
       }
       return new Response(JSON.stringify({ imageUrl }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        headers: jsonHeaders,
       });
     }
 
@@ -130,46 +171,61 @@ serve(async (req) => {
       chatMessages.push({ role: "user", content: text });
     }
 
-    const useOpenRouter = !!OPENROUTER_API_KEY;
-    const body: any = {
-      model: useOpenRouter ? (deep ? DEEP_MODEL : MODEL) : "openai/gpt-5",
+    const openRouterBody: any = {
+      model: deep ? DEEP_MODEL : MODEL,
       messages: chatMessages,
     };
-    if (!useOpenRouter && deep) body.reasoning_effort = "high";
+    const lovableBody: any = {
+      model: deep ? "openai/gpt-5.2" : "google/gemini-3-flash-preview",
+      messages: chatMessages,
+    };
+    if (deep) lovableBody.reasoning_effort = "high";
 
-    const endpoint = useOpenRouter
-      ? "https://openrouter.ai/api/v1/chat/completions"
-      : "https://ai.gateway.lovable.dev/v1/chat/completions";
-    const authKey = useOpenRouter ? OPENROUTER_API_KEY : LOVABLE_API_KEY;
+    let resp: Response;
+    if (OPENROUTER_API_KEY) {
+      resp = await callTextModel(
+        "https://openrouter.ai/api/v1/chat/completions",
+        OPENROUTER_API_KEY,
+        openRouterBody,
+        true,
+      );
 
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${authKey}`,
-        "Content-Type": "application/json",
-        ...(useOpenRouter ? { "HTTP-Referer": "https://tote-note.lovable.app", "X-Title": "TOTE NOTEPAD" } : {}),
-      },
-      body: JSON.stringify(body),
-    });
+      if (resp.status === 429) {
+        console.warn("OpenRouter rate-limited; falling back to Lovable AI gateway");
+        resp = await callTextModel(
+          "https://ai.gateway.lovable.dev/v1/chat/completions",
+          LOVABLE_API_KEY,
+          lovableBody,
+          false,
+        );
+      }
+    } else {
+      resp = await callTextModel(
+        "https://ai.gateway.lovable.dev/v1/chat/completions",
+        LOVABLE_API_KEY,
+        lovableBody,
+        false,
+      );
+    }
 
     if (!resp.ok) {
       if (resp.status === 429) {
         return new Response(JSON.stringify({ error: "Rate limit exceeded. Try again shortly." }), {
           status: 429,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: jsonHeaders,
         });
       }
       if (resp.status === 402) {
         return new Response(JSON.stringify({ error: "AI credits exhausted. Add funds in Lovable workspace settings." }), {
           status: 402,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: jsonHeaders,
         });
       }
       const t = await resp.text();
       console.error("AI gateway error", resp.status, t);
       return new Response(JSON.stringify({ error: "AI gateway error" }), {
         status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
+          headers: jsonHeaders,
       });
     }
 
@@ -177,13 +233,13 @@ serve(async (req) => {
     const text: string = data.choices?.[0]?.message?.content ?? "";
 
     return new Response(JSON.stringify({ text }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: jsonHeaders,
     });
   } catch (e) {
     console.error("notes-ai error:", e);
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
       status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+      headers: jsonHeaders,
     });
   }
 });
