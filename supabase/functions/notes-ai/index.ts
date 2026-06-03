@@ -2,37 +2,43 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const MODEL = "meta-llama/llama-3.3-70b-instruct:free";
-const DEEP_MODEL = "deepseek/deepseek-r1-0528:free";
-const IMAGE_MODEL = "google/gemini-2.5-flash-image";
+const GROQ_MODEL = "llama-3.3-70b-versatile";
+const GROQ_DEEP_MODEL = "deepseek-r1-distill-llama-70b";
+const OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
+const OPENROUTER_DEEP_MODEL = "deepseek/deepseek-r1-0528:free";
 
 const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+type Provider = "groq" | "openrouter" | "lovable";
+
+function buildHeaders(provider: Provider, authKey: string): Record<string, string> {
+  const base: Record<string, string> = { "Content-Type": "application/json" };
+  if (provider === "lovable") {
+    base["Lovable-API-Key"] = authKey;
+    return base;
+  }
+  base["Authorization"] = `Bearer ${authKey}`;
+  if (provider === "openrouter") {
+    base["HTTP-Referer"] = "https://tote-note.lovable.app";
+    base["X-Title"] = "TOTE NOTEPAD";
+  }
+  return base;
+}
+
 async function callTextModel(
   endpoint: string,
   authKey: string,
   body: Record<string, unknown>,
-  useOpenRouter: boolean,
+  provider: Provider,
 ) {
   let lastResponse: Response | null = null;
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const resp = await fetch(endpoint, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(useOpenRouter
-          ? {
-              Authorization: `Bearer ${authKey}`,
-              "HTTP-Referer": "https://tote-note.lovable.app",
-              "X-Title": "TOTE NOTEPAD",
-            }
-          : {
-              "Lovable-API-Key": authKey,
-            }),
-      },
+      headers: buildHeaders(provider, authKey),
       body: JSON.stringify(body),
     });
 
@@ -64,7 +70,10 @@ serve(async (req) => {
   try {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY is not configured");
+    const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
+    if (!GROQ_API_KEY && !OPENROUTER_API_KEY && !LOVABLE_API_KEY) {
+      throw new Error("No AI provider configured");
+    }
 
     // Auth check
     const authHeader = req.headers.get("Authorization");
@@ -171,8 +180,13 @@ serve(async (req) => {
       chatMessages.push({ role: "user", content: text });
     }
 
+    const groqBody: any = {
+      model: deep ? GROQ_DEEP_MODEL : GROQ_MODEL,
+      messages: chatMessages,
+      temperature: 0.7,
+    };
     const openRouterBody: any = {
-      model: deep ? DEEP_MODEL : MODEL,
+      model: deep ? OPENROUTER_DEEP_MODEL : OPENROUTER_MODEL,
       messages: chatMessages,
     };
     const lovableBody: any = {
@@ -181,31 +195,23 @@ serve(async (req) => {
     };
     if (deep) lovableBody.reasoning_effort = "high";
 
-    let resp: Response;
-    if (OPENROUTER_API_KEY) {
-      resp = await callTextModel(
-        "https://openrouter.ai/api/v1/chat/completions",
-        OPENROUTER_API_KEY,
-        openRouterBody,
-        true,
-      );
+    type Attempt = { url: string; key: string; body: any; provider: Provider; name: string };
+    const attempts: Attempt[] = [];
+    if (GROQ_API_KEY) attempts.push({ name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: GROQ_API_KEY, body: groqBody, provider: "groq" });
+    if (OPENROUTER_API_KEY) attempts.push({ name: "openrouter", url: "https://openrouter.ai/api/v1/chat/completions", key: OPENROUTER_API_KEY, body: openRouterBody, provider: "openrouter" });
+    if (LOVABLE_API_KEY) attempts.push({ name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: LOVABLE_API_KEY, body: lovableBody, provider: "lovable" });
 
-      if (resp.status === 429) {
-        console.warn("OpenRouter rate-limited; falling back to Lovable AI gateway");
-        resp = await callTextModel(
-          "https://ai.gateway.lovable.dev/v1/chat/completions",
-          LOVABLE_API_KEY,
-          lovableBody,
-          false,
-        );
+    let resp!: Response;
+    for (let i = 0; i < attempts.length; i++) {
+      const a = attempts[i];
+      resp = await callTextModel(a.url, a.key, a.body, a.provider);
+      if (resp.ok) break;
+      if (i < attempts.length - 1 && (resp.status === 429 || resp.status === 402 || resp.status >= 500)) {
+        const errText = await resp.text().catch(() => "");
+        console.warn(`${a.name} failed (${resp.status}); falling back. ${errText.slice(0, 200)}`);
+        continue;
       }
-    } else {
-      resp = await callTextModel(
-        "https://ai.gateway.lovable.dev/v1/chat/completions",
-        LOVABLE_API_KEY,
-        lovableBody,
-        false,
-      );
+      break;
     }
 
     if (!resp.ok) {
