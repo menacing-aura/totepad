@@ -71,7 +71,7 @@ const Notes = () => {
 
   const load = async () => {
     // Best-effort purge of >30 day trash before fetching.
-    await supabase.rpc("purge_old_trash").catch(() => {});
+    try { await supabase.rpc("purge_old_trash"); } catch { /* ignore */ }
     const { data, error } = await supabase
       .from("notes")
       .select("*")
