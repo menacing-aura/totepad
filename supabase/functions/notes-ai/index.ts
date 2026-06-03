@@ -4,8 +4,32 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const GROQ_MODEL = "llama-3.3-70b-versatile";
 const GROQ_DEEP_MODEL = "deepseek-r1-distill-llama-70b";
-const OPENROUTER_MODEL = "meta-llama/llama-3.3-70b-instruct:free";
-const OPENROUTER_DEEP_MODEL = "deepseek/deepseek-r1-0528:free";
+
+// OpenRouter free models, ordered roughly by capability. Tried in order on fallback.
+const OPENROUTER_FREE_MODELS = [
+  "meta-llama/llama-3.3-70b-instruct:free",
+  "nousresearch/hermes-3-llama-3.1-405b:free",
+  "qwen/qwen3-next-80b-a3b-instruct:free",
+  "openai/gpt-oss-120b:free",
+  "z-ai/glm-4.5-air:free",
+  "nvidia/nemotron-3-super-120b-a12b:free",
+  "moonshotai/kimi-k2.6:free",
+  "qwen/qwen3-coder:free",
+  "google/gemma-4-31b-it:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "openai/gpt-oss-20b:free",
+  "nvidia/nemotron-3-nano-30b-a3b:free",
+  "nvidia/nemotron-nano-12b-v2-vl:free",
+  "nvidia/nemotron-nano-9b-v2:free",
+  "cognitivecomputations/dolphin-mistral-24b-venice-edition:free",
+  "meta-llama/llama-3.2-3b-instruct:free",
+  "liquid/lfm-2.5-1.2b-instruct:free",
+];
+const OPENROUTER_DEEP_FREE_MODELS = [
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+  "liquid/lfm-2.5-1.2b-thinking:free",
+  ...OPENROUTER_FREE_MODELS,
+];
 
 const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 
@@ -185,10 +209,6 @@ serve(async (req) => {
       messages: chatMessages,
       temperature: 0.7,
     };
-    const openRouterBody: any = {
-      model: deep ? OPENROUTER_DEEP_MODEL : OPENROUTER_MODEL,
-      messages: chatMessages,
-    };
     const lovableBody: any = {
       model: deep ? "openai/gpt-5.2" : "google/gemini-3-flash-preview",
       messages: chatMessages,
@@ -197,16 +217,31 @@ serve(async (req) => {
 
     type Attempt = { url: string; key: string; body: any; provider: Provider; name: string };
     const attempts: Attempt[] = [];
-    if (GROQ_API_KEY) attempts.push({ name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: GROQ_API_KEY, body: groqBody, provider: "groq" });
-    if (OPENROUTER_API_KEY) attempts.push({ name: "openrouter", url: "https://openrouter.ai/api/v1/chat/completions", key: OPENROUTER_API_KEY, body: openRouterBody, provider: "openrouter" });
-    if (LOVABLE_API_KEY) attempts.push({ name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: LOVABLE_API_KEY, body: lovableBody, provider: "lovable" });
+    if (GROQ_API_KEY) {
+      attempts.push({ name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: GROQ_API_KEY, body: groqBody, provider: "groq" });
+    }
+    if (OPENROUTER_API_KEY) {
+      const orModels = deep ? OPENROUTER_DEEP_FREE_MODELS : OPENROUTER_FREE_MODELS;
+      for (const model of orModels) {
+        attempts.push({
+          name: `openrouter:${model}`,
+          url: "https://openrouter.ai/api/v1/chat/completions",
+          key: OPENROUTER_API_KEY,
+          body: { model, messages: chatMessages },
+          provider: "openrouter",
+        });
+      }
+    }
+    if (LOVABLE_API_KEY) {
+      attempts.push({ name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: LOVABLE_API_KEY, body: lovableBody, provider: "lovable" });
+    }
 
     let resp!: Response;
     for (let i = 0; i < attempts.length; i++) {
       const a = attempts[i];
       resp = await callTextModel(a.url, a.key, a.body, a.provider);
       if (resp.ok) break;
-      if (i < attempts.length - 1 && (resp.status === 429 || resp.status === 402 || resp.status >= 500)) {
+      if (i < attempts.length - 1 && (resp.status === 429 || resp.status === 402 || resp.status === 404 || resp.status >= 500)) {
         const errText = await resp.text().catch(() => "");
         console.warn(`${a.name} failed (${resp.status}); falling back. ${errText.slice(0, 200)}`);
         continue;
