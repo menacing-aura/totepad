@@ -308,6 +308,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
       )}
 
       {/* Formatting toolbar */}
+      {!focusMode && (
       <div className="flex items-center gap-1.5 flex-wrap px-3 md:px-10 py-2 border-b bg-secondary/30 overflow-x-auto">
         <Select value={font} onValueChange={applyFont}>
           <SelectTrigger className="h-8 w-[120px] text-xs"><SelectValue /></SelectTrigger>
@@ -346,6 +347,12 @@ export const NoteEditor = ({ note, onChange }: Props) => {
         </Button>
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("formatBlock", "H2")} title="Heading">
           <Heading2 className="h-4 w-4" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={insertChecklist} title="Insert checklist">
+          <ListChecks className="h-4 w-4" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={clearFormatting} title="Clear formatting">
+          <Eraser className="h-4 w-4" />
         </Button>
         <div className="w-px h-5 bg-border mx-1" />
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { document.execCommand("styleWithCSS", false, "true"); exec("hiliteColor", "#fff59d"); }} title="Highlighter">
@@ -387,9 +394,12 @@ export const NoteEditor = ({ note, onChange }: Props) => {
             <DropdownMenuItem onClick={() => runAI("improve")}>
               <Wand2 className="h-4 w-4 mr-2" /> Improve writing
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => runAI("continue")}>
-              <Sparkles className="h-4 w-4 mr-2" /> Continue writing
-            </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => runAI("continue")}>
+            <Sparkles className="h-4 w-4 mr-2" /> Continue writing
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={generateTitle}>
+            <Wand2 className="h-4 w-4 mr-2" /> Generate title
+          </DropdownMenuItem>
             <DropdownMenuItem onClick={generateImage}>
               <ImageIcon className="h-4 w-4 mr-2" /> Generate image
             </DropdownMenuItem>
@@ -404,8 +414,20 @@ export const NoteEditor = ({ note, onChange }: Props) => {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      )}
 
-      <div className="flex-1 overflow-auto px-4 md:px-10 py-5 md:py-8">
+      {focusMode && (
+        <button
+          type="button"
+          onClick={() => setFocusMode(false)}
+          className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md bg-card border shadow-sm hover:bg-accent"
+          title="Exit focus mode"
+        >
+          <Minimize2 className="h-3.5 w-3.5" /> Exit focus
+        </button>
+      )}
+
+      <div className={`flex-1 overflow-auto ${focusMode ? "px-4 md:px-32 py-10 md:py-16" : "px-4 md:px-10 py-5 md:py-8"}`}>
         <Input
           value={title}
           onChange={(e) => onTitleChange(e.target.value)}
