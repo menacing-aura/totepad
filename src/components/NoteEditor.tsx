@@ -1,21 +1,34 @@
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
-import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2, FileText as Summary, ChevronDown, Heading2, Sticker, Undo2, Redo2, Image as ImageIcon, Brain } from "lucide-react";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuCheckboxItem, DropdownMenuTrigger,
+  Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2,
+  FileText as Summary, ChevronDown, Heading2, Sticker, Undo2, Redo2,
+  Image as ImageIcon, Brain, ListChecks, Palette, Share2, Maximize2, Minimize2, Eraser,
+} from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
+  DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { TagPicker } from "@/components/TagPicker";
+import { ShareDialog } from "@/components/ShareDialog";
 
 interface Note {
   id: string;
   title: string;
   content: string;
   updated_at: string;
+  color?: string | null;
+  is_public?: boolean;
+  share_token?: string | null;
+  user_id?: string;
 }
 
 interface Props {
@@ -30,14 +43,26 @@ const FONTS = [
 ];
 
 const SIZES = ["12", "14", "16", "18", "20", "24", "32"];
+const COLORS = [
+  { label: "None", value: null },
+  { label: "Red", value: "#ef4444" },
+  { label: "Amber", value: "#f59e0b" },
+  { label: "Green", value: "#10b981" },
+  { label: "Blue", value: "#3b82f6" },
+  { label: "Violet", value: "#8b5cf6" },
+  { label: "Pink", value: "#ec4899" },
+];
 
 export const NoteEditor = ({ note, onChange }: Props) => {
+  const { user } = useAuth();
   const [title, setTitle] = useState(note.title);
   const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
   const [font, setFont] = useState(FONTS[0].value);
   const [size, setSize] = useState("16");
   const [aiLoading, setAiLoading] = useState(false);
   const [deepThinking, setDeepThinking] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const stripHtml = (html: string) => {
     const tmp = document.createElement("div");
