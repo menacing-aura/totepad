@@ -124,6 +124,52 @@ export const NoteEditor = ({ note, onChange }: Props) => {
     }
   };
 
+  const generateTitle = async () => {
+    if (!editorRef.current) return;
+    const plain = stripHtml(editorRef.current.innerHTML).trim();
+    if (!plain) { toast.error("Write something first"); return; }
+    setAiLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("notes-ai", {
+        body: { action: "title", content: plain.slice(0, 4000) },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const t = (data.text || "").trim().replace(/^["'`]|["'`]$/g, "").slice(0, 80);
+      if (!t) throw new Error("Empty title");
+      setTitle(t);
+      scheduleSave(t, contentRef.current);
+      toast.success("Title generated");
+    } catch (e: any) {
+      toast.error(e.message || "Could not generate title");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const insertChecklist = () => {
+    editorRef.current?.focus();
+    document.execCommand(
+      "insertHTML",
+      false,
+      '<ul style="list-style:none;padding-left:0"><li><input type="checkbox" style="margin-right:8px"> </li></ul>',
+    );
+    onContentInput();
+  };
+
+  const clearFormatting = () => {
+    editorRef.current?.focus();
+    document.execCommand("removeFormat");
+    onContentInput();
+  };
+
+  const setColor = async (color: string | null) => {
+    onChange({ ...note, color });
+    const { error } = await supabase.from("notes").update({ color }).eq("id", note.id);
+    if (error) toast.error("Could not save color");
+  };
+
+
   const editorRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
   const skipNext = useRef(true);
