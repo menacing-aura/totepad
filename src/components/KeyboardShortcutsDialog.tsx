@@ -5,6 +5,7 @@ import { Keyboard } from "lucide-react";
 const SHORTCUTS = [
   { keys: "Ctrl/⌘ + N", desc: "Create new note" },
   { keys: "Ctrl/⌘ + K", desc: "Focus search" },
+  { keys: "Ctrl/⌘ + P", desc: "Open command palette" },
   { keys: "Ctrl/⌘ + B", desc: "Bold" },
   { keys: "Ctrl/⌘ + I", desc: "Italic" },
   { keys: "Ctrl/⌘ + U", desc: "Underline" },

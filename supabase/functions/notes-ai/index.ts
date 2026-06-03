@@ -86,6 +86,8 @@ const SYSTEM_PROMPTS: Record<string, string> = {
     "You continue writing personal notes in the same voice and style. Return only the new text to append (no repetition of existing content, no preamble).",
   chat:
     "You are a helpful assistant that answers questions about the user's personal notes. Be concise, cite note titles when relevant, and use markdown.",
+  title:
+    "You generate concise note titles. Return ONLY the title text — no quotes, no punctuation at the end, max 7 words, Title Case.",
 };
 
 serve(async (req) => {

@@ -7,9 +7,12 @@ import { Input } from "@/components/ui/input";
 import { NoteEditor } from "@/components/NoteEditor";
 import { AIChatDialog } from "@/components/AIChatDialog";
 import { KeyboardShortcutsDialog } from "@/components/KeyboardShortcutsDialog";
+import { CommandPalette } from "@/components/CommandPalette";
+import { StatsDialog } from "@/components/StatsDialog";
 import {
   BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown,
-  Menu, Pin, PinOff, Moon, Sun, Settings, Keyboard, ArrowUpDown,
+  Menu, Pin, PinOff, Moon, Sun, Settings, Keyboard, ArrowUpDown, BarChart3, Copy as CopyIcon,
+  Undo2, ArchiveRestore, Command as CmdIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -32,19 +35,29 @@ interface Note {
   created_at: string;
   user_id: string;
   pinned: boolean;
+  color: string | null;
+  is_deleted: boolean;
+  deleted_at: string | null;
+  share_token: string | null;
+  is_public: boolean;
 }
 
 type SortMode = "updated" | "created" | "alpha";
+type View = "active" | "trash";
 
 const Notes = () => {
   const { user, signOut } = useAuth();
   const { theme, toggle: toggleTheme } = useTheme();
   const [notes, setNotes] = useState<Note[]>([]);
+  const [trash, setTrash] = useState<Note[]>([]);
+  const [view, setView] = useState<View>("active");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>(() => (localStorage.getItem("sortMode") as SortMode) || "updated");
   const isMobile = useIsMobile();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -57,6 +70,8 @@ const Notes = () => {
   useEffect(() => { localStorage.setItem("sortMode", sortMode); }, [sortMode]);
 
   const load = async () => {
+    // Best-effort purge of >30 day trash before fetching.
+    try { await supabase.rpc("purge_old_trash"); } catch { /* ignore */ }
     const { data, error } = await supabase
       .from("notes")
       .select("*")
@@ -67,8 +82,12 @@ const Notes = () => {
       setLoading(false);
       return;
     }
-    setNotes((data as Note[]) || []);
-    setActiveId((prev) => prev ?? data?.[0]?.id ?? null);
+    const all = (data as Note[]) || [];
+    const active = all.filter((n) => !n.is_deleted);
+    const trashed = all.filter((n) => n.is_deleted);
+    setNotes(active);
+    setTrash(trashed);
+    setActiveId((prev) => prev ?? active[0]?.id ?? null);
     setLoading(false);
   };
 
@@ -79,24 +98,52 @@ const Notes = () => {
       .insert({ user_id: user.id, title: "Untitled", content: "" })
       .select()
       .single();
-    if (error) {
-      toast.error("Could not create note");
-      return;
-    }
-    setNotes((prev) => [data as Note, ...prev]);
-    setActiveId(data.id);
+    if (error) { toast.error("Could not create note"); return; }
+    const n = data as Note;
+    setNotes((prev) => [n, ...prev]);
+    setActiveId(n.id);
+    setView("active");
   };
 
-  const deleteNote = async (id: string) => {
-    const { error } = await supabase.from("notes").delete().eq("id", id);
-    if (error) {
-      toast.error("Could not delete note");
-      return;
-    }
+  // Soft delete (move to trash)
+  const softDelete = async (id: string) => {
+    const { error } = await supabase
+      .from("notes")
+      .update({ is_deleted: true, deleted_at: new Date().toISOString(), is_public: false })
+      .eq("id", id);
+    if (error) { toast.error("Could not move to trash"); return; }
+    const target = notes.find((n) => n.id === id);
+    if (!target) return;
+    const updated = { ...target, is_deleted: true, deleted_at: new Date().toISOString(), is_public: false };
     const remaining = notes.filter((n) => n.id !== id);
     setNotes(remaining);
+    setTrash((prev) => [updated, ...prev]);
     if (activeId === id) setActiveId(remaining[0]?.id ?? null);
-    toast.success("Note deleted");
+    toast.success("Moved to trash", {
+      action: { label: "Undo", onClick: () => restoreFromTrash(id) },
+    });
+  };
+
+  const restoreFromTrash = async (id: string) => {
+    const { error } = await supabase
+      .from("notes")
+      .update({ is_deleted: false, deleted_at: null })
+      .eq("id", id);
+    if (error) { toast.error("Could not restore"); return; }
+    const target = trash.find((n) => n.id === id);
+    if (!target) return;
+    const restored = { ...target, is_deleted: false, deleted_at: null };
+    setTrash((prev) => prev.filter((n) => n.id !== id));
+    setNotes((prev) => [restored, ...prev]);
+    toast.success("Restored");
+  };
+
+  const purgeForever = async (id: string) => {
+    const { error } = await supabase.from("notes").delete().eq("id", id);
+    if (error) { toast.error("Could not delete"); return; }
+    setTrash((prev) => prev.filter((n) => n.id !== id));
+    if (activeId === id) setActiveId(null);
+    toast.success("Deleted permanently");
   };
 
   const togglePin = async (n: Note) => {
@@ -108,7 +155,24 @@ const Notes = () => {
       setNotes((prev) => prev.map((p) => (p.id === n.id ? { ...p, pinned: n.pinned } : p)));
       return;
     }
-    toast.success(newPinned ? "Pinned" : "Unpinned");
+  };
+
+  const duplicateNote = async (n: Note) => {
+    if (!user) return;
+    const { data, error } = await supabase
+      .from("notes")
+      .insert({
+        user_id: user.id,
+        title: `${n.title || "Untitled"} (copy)`,
+        content: n.content,
+        color: n.color,
+      })
+      .select()
+      .single();
+    if (error) { toast.error("Could not duplicate"); return; }
+    setNotes((prev) => [data as Note, ...prev]);
+    setActiveId((data as Note).id);
+    toast.success("Note duplicated");
   };
 
   const updateNote = (n: Note) => {
@@ -120,26 +184,23 @@ const Notes = () => {
     const handler = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
-      if (e.key === "n" && !e.shiftKey) {
-        e.preventDefault(); createNote();
-      } else if (e.key === "k") {
-        e.preventDefault(); searchRef.current?.focus();
-      } else if (e.key === "/") {
-        e.preventDefault(); setShortcutsOpen(true);
-      }
+      if (e.key === "n" && !e.shiftKey) { e.preventDefault(); createNote(); }
+      else if (e.key === "k") { e.preventDefault(); searchRef.current?.focus(); }
+      else if (e.key === "/") { e.preventDefault(); setShortcutsOpen(true); }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [user]);
 
-  const filtered = notes
+  const list = view === "trash" ? trash : notes;
+  const filtered = list
     .filter((n) => {
       const q = search.trim().toLowerCase();
       if (!q) return true;
       return n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q);
     })
     .sort((a, b) => {
-      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      if (view === "active" && a.pinned !== b.pinned) return a.pinned ? -1 : 1;
       if (sortMode === "alpha") return (a.title || "").localeCompare(b.title || "");
       if (sortMode === "created") return +new Date(b.created_at) - +new Date(a.created_at);
       return +new Date(b.updated_at) - +new Date(a.updated_at);
@@ -159,9 +220,7 @@ const Notes = () => {
     const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
-    a.download = `${sanitize(n.title)}.md`;
-    a.click();
+    a.href = url; a.download = `${sanitize(n.title)}.md`; a.click();
     URL.revokeObjectURL(url);
     toast.success("Markdown downloaded");
   };
@@ -192,7 +251,7 @@ const Notes = () => {
     toast.success("PDF downloaded");
   };
 
-  const active = notes.find((n) => n.id === activeId);
+  const active = list.find((n) => n.id === activeId);
 
   const handleSelect = (id: string) => {
     setActiveId(id);
@@ -202,9 +261,28 @@ const Notes = () => {
   const renderSidebar = () => (
     <>
       <div className="p-3 space-y-2">
-        <Button onClick={() => { createNote(); setSidebarOpen(false); }} className="w-full" style={{ background: "var(--gradient-accent)" }}>
+        <Button
+          onClick={() => { createNote(); setSidebarOpen(false); }}
+          className="w-full"
+          style={{ background: "var(--gradient-accent)" }}
+          disabled={view === "trash"}
+        >
           <Plus className="h-4 w-4 mr-1.5" /> New note
         </Button>
+        <div className="flex rounded-md border bg-background p-0.5 text-xs">
+          <button
+            onClick={() => { setView("active"); setActiveId(notes[0]?.id ?? null); }}
+            className={`flex-1 py-1 rounded ${view === "active" ? "bg-card font-medium shadow-sm" : "text-muted-foreground"}`}
+          >
+            Notes ({notes.length})
+          </button>
+          <button
+            onClick={() => { setView("trash"); setActiveId(trash[0]?.id ?? null); }}
+            className={`flex-1 py-1 rounded inline-flex items-center justify-center gap-1 ${view === "trash" ? "bg-card font-medium shadow-sm" : "text-muted-foreground"}`}
+          >
+            <Trash2 className="h-3 w-3" /> Trash ({trash.length})
+          </button>
+        </div>
         <div className="relative">
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -250,9 +328,15 @@ const Notes = () => {
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-12 px-4">
-            <FileText className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
+            {view === "trash" ? (
+              <Trash2 className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
+            ) : (
+              <FileText className="h-10 w-10 mx-auto text-muted-foreground/50 mb-2" />
+            )}
             <p className="text-sm text-muted-foreground">
-              {notes.length === 0 ? "No notes yet. Create your first one!" : "No matches"}
+              {view === "trash"
+                ? "Trash is empty"
+                : list.length === 0 ? "No notes yet. Create your first one!" : "No matches"}
             </p>
           </div>
         ) : (
@@ -260,14 +344,15 @@ const Notes = () => {
             <button
               key={n.id}
               onClick={() => handleSelect(n.id)}
-              className={`group w-full text-left p-3 rounded-lg mb-1 transition-colors ${
+              className={`group w-full text-left p-3 rounded-lg mb-1 transition-colors relative ${
                 activeId === n.id ? "bg-card shadow-[var(--shadow-soft)]" : "hover:bg-card/60"
               }`}
+              style={n.color ? { borderLeft: `3px solid ${n.color}` } : undefined}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <h3 className="font-medium text-sm truncate flex items-center gap-1.5" style={{ fontFamily: "Fraunces, serif" }}>
-                    {n.pinned && <Pin className="h-3 w-3 text-accent shrink-0 fill-current" />}
+                    {n.pinned && view === "active" && <Pin className="h-3 w-3 text-accent shrink-0 fill-current" />}
                     {n.title || "Untitled"}
                   </h3>
                   <p className="text-xs text-muted-foreground truncate mt-0.5">
@@ -275,38 +360,71 @@ const Notes = () => {
                   </p>
                   <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-wide">
                     {new Date(n.updated_at).toLocaleDateString()}
+                    {n.is_public && <span className="ml-2 text-primary">• Public</span>}
                   </p>
                 </div>
                 <div className="flex items-center gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                  <span
-                    role="button"
-                    onClick={(e) => { e.stopPropagation(); togglePin(n); }}
-                    className="p-1 rounded hover:bg-accent/10 text-muted-foreground hover:text-foreground cursor-pointer"
-                    title={n.pinned ? "Unpin" : "Pin"}
-                  >
-                    {n.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
-                  </span>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
+                  {view === "active" ? (
+                    <>
                       <span
                         role="button"
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => { e.stopPropagation(); togglePin(n); }}
+                        className="p-1 rounded hover:bg-accent/10 text-muted-foreground hover:text-foreground cursor-pointer"
+                        title={n.pinned ? "Unpin" : "Pin"}
+                      >
+                        {n.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                      </span>
+                      <span
+                        role="button"
+                        onClick={(e) => { e.stopPropagation(); duplicateNote(n); }}
+                        className="p-1 rounded hover:bg-accent/10 text-muted-foreground hover:text-foreground cursor-pointer"
+                        title="Duplicate"
+                      >
+                        <CopyIcon className="h-3.5 w-3.5" />
+                      </span>
+                      <span
+                        role="button"
+                        onClick={(e) => { e.stopPropagation(); softDelete(n.id); }}
                         className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
+                        title="Move to trash"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </span>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Delete this note?</AlertDialogTitle>
-                        <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => deleteNote(n.id)}>Delete</AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
+                    </>
+                  ) : (
+                    <>
+                      <span
+                        role="button"
+                        onClick={(e) => { e.stopPropagation(); restoreFromTrash(n.id); }}
+                        className="p-1 rounded hover:bg-accent/10 text-muted-foreground hover:text-foreground cursor-pointer"
+                        title="Restore"
+                      >
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                      </span>
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <span
+                            role="button"
+                            onClick={(e) => e.stopPropagation()}
+                            className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive cursor-pointer"
+                            title="Delete forever"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </span>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Delete permanently?</AlertDialogTitle>
+                            <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => purgeForever(n.id)}>Delete forever</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </>
+                  )}
                 </div>
               </div>
             </button>
@@ -319,6 +437,20 @@ const Notes = () => {
   return (
     <div className="h-screen flex flex-col bg-background">
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <StatsDialog open={statsOpen} onOpenChange={setStatsOpen} notes={notes} />
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        notes={notes.map((n) => ({ id: n.id, title: n.title }))}
+        onSelectNote={(id) => { setView("active"); setActiveId(id); }}
+        onNewNote={createNote}
+        onOpenTrash={() => setView("trash")}
+        onOpenStats={() => setStatsOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onToggleTheme={toggleTheme}
+        onSignOut={signOut}
+        theme={theme}
+      />
 
       {/* Top bar */}
       <header className="h-16 border-b-2 flex items-center justify-between px-3 md:px-6 bg-card gap-2">
@@ -341,6 +473,15 @@ const Notes = () => {
           <span className="font-display font-bold text-base md:text-xl tracking-tight truncate">TOTE NOTEPAD</span>
         </div>
         <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPaletteOpen(true)}
+            className="hidden md:inline-flex gap-1.5 text-xs text-muted-foreground"
+            title="Command palette (Ctrl+P)"
+          >
+            <CmdIcon className="h-3.5 w-3.5" /> Quick actions
+          </Button>
           <a
             href="https://syntaxoverride.base44.app/"
             target="_blank"
@@ -350,7 +491,7 @@ const Notes = () => {
             <ExternalLink className="h-3 w-3" /> Main site
           </a>
           <AIChatDialog notes={notes} />
-          {active && (
+          {active && view === "active" && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" className="px-2 md:px-3">
@@ -380,6 +521,12 @@ const Notes = () => {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel className="truncate">{user?.email}</DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setStatsOpen(true)}>
+                <BarChart3 className="h-4 w-4 mr-2" /> View stats
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setPaletteOpen(true)}>
+                <CmdIcon className="h-4 w-4 mr-2" /> Command palette
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>
                 <Keyboard className="h-4 w-4 mr-2" /> Keyboard shortcuts
               </DropdownMenuItem>
@@ -406,15 +553,51 @@ const Notes = () => {
         {/* Editor */}
         <section className="flex-1 overflow-hidden bg-card">
           {active ? (
-            <NoteEditor key={active.id} note={active} onChange={updateNote} />
+            view === "trash" ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-6">
+                <Trash2 className="h-12 w-12 text-muted-foreground/40 mb-3" />
+                <h2 className="text-xl font-semibold mb-1">{active.title || "Untitled"}</h2>
+                <p className="text-sm text-muted-foreground mb-6">
+                  In trash. Will be deleted forever after 30 days.
+                </p>
+                <div className="flex gap-2">
+                  <Button onClick={() => restoreFromTrash(active.id)} variant="default">
+                    <Undo2 className="h-4 w-4 mr-1.5" /> Restore
+                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="destructive">
+                        <Trash2 className="h-4 w-4 mr-1.5" /> Delete forever
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete permanently?</AlertDialogTitle>
+                        <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => purgeForever(active.id)}>Delete forever</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </div>
+            ) : (
+              <NoteEditor key={active.id} note={active} onChange={updateNote} />
+            )
           ) : (
             <div className="h-full flex flex-col items-center justify-center text-center px-6">
               <FileText className="h-16 w-16 text-muted-foreground/30 mb-4" />
               <h2 className="text-2xl mb-2">No note selected</h2>
-              <p className="text-muted-foreground mb-6">Create your first note to get started</p>
-              <Button onClick={createNote} style={{ background: "var(--gradient-accent)" }}>
-                <Plus className="h-4 w-4 mr-1.5" /> New note
-              </Button>
+              <p className="text-muted-foreground mb-6">
+                {view === "trash" ? "Trash is empty" : "Create your first note to get started"}
+              </p>
+              {view === "active" && (
+                <Button onClick={createNote} style={{ background: "var(--gradient-accent)" }}>
+                  <Plus className="h-4 w-4 mr-1.5" /> New note
+                </Button>
+              )}
             </div>
           )}
         </section>

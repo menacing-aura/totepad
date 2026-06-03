@@ -1,21 +1,34 @@
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
-import { Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2, FileText as Summary, ChevronDown, Heading2, Sticker, Undo2, Redo2, Image as ImageIcon, Brain } from "lucide-react";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuCheckboxItem, DropdownMenuTrigger,
+  Check, Loader2, Bold, Italic, Underline, Type, Highlighter, Sparkles, Wand2,
+  FileText as Summary, ChevronDown, Heading2, Sticker, Undo2, Redo2,
+  Image as ImageIcon, Brain, ListChecks, Palette, Share2, Maximize2, Minimize2, Eraser,
+} from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
+  DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { TagPicker } from "@/components/TagPicker";
+import { ShareDialog } from "@/components/ShareDialog";
 
 interface Note {
   id: string;
   title: string;
   content: string;
   updated_at: string;
+  color?: string | null;
+  is_public?: boolean;
+  share_token?: string | null;
+  user_id?: string;
 }
 
 interface Props {
@@ -30,14 +43,26 @@ const FONTS = [
 ];
 
 const SIZES = ["12", "14", "16", "18", "20", "24", "32"];
+const COLORS = [
+  { label: "None", value: null },
+  { label: "Red", value: "#ef4444" },
+  { label: "Amber", value: "#f59e0b" },
+  { label: "Green", value: "#10b981" },
+  { label: "Blue", value: "#3b82f6" },
+  { label: "Violet", value: "#8b5cf6" },
+  { label: "Pink", value: "#ec4899" },
+];
 
 export const NoteEditor = ({ note, onChange }: Props) => {
+  const { user } = useAuth();
   const [title, setTitle] = useState(note.title);
   const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
   const [font, setFont] = useState(FONTS[0].value);
   const [size, setSize] = useState("16");
   const [aiLoading, setAiLoading] = useState(false);
   const [deepThinking, setDeepThinking] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const stripHtml = (html: string) => {
     const tmp = document.createElement("div");
@@ -98,6 +123,52 @@ export const NoteEditor = ({ note, onChange }: Props) => {
       setAiLoading(false);
     }
   };
+
+  const generateTitle = async () => {
+    if (!editorRef.current) return;
+    const plain = stripHtml(editorRef.current.innerHTML).trim();
+    if (!plain) { toast.error("Write something first"); return; }
+    setAiLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("notes-ai", {
+        body: { action: "title", content: plain.slice(0, 4000) },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      const t = (data.text || "").trim().replace(/^["'`]|["'`]$/g, "").slice(0, 80);
+      if (!t) throw new Error("Empty title");
+      setTitle(t);
+      scheduleSave(t, contentRef.current);
+      toast.success("Title generated");
+    } catch (e: any) {
+      toast.error(e.message || "Could not generate title");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const insertChecklist = () => {
+    editorRef.current?.focus();
+    document.execCommand(
+      "insertHTML",
+      false,
+      '<ul style="list-style:none;padding-left:0"><li><input type="checkbox" style="margin-right:8px"> </li></ul>',
+    );
+    onContentInput();
+  };
+
+  const clearFormatting = () => {
+    editorRef.current?.focus();
+    document.execCommand("removeFormat");
+    onContentInput();
+  };
+
+  const setColor = async (color: string | null) => {
+    onChange({ ...note, color });
+    const { error } = await supabase.from("notes").update({ color }).eq("id", note.id);
+    if (error) toast.error("Could not save color");
+  };
+
 
   const editorRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
@@ -182,21 +253,62 @@ export const NoteEditor = ({ note, onChange }: Props) => {
   const readMinutes = Math.max(1, Math.round(wordCount / 200));
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-3 md:px-10 py-3 md:py-4 border-b">
-        <span className="text-xs text-muted-foreground">
-          Edited {new Date(note.updated_at).toLocaleString()}
-        </span>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="hidden sm:inline">{wordCount} words · {charCount} chars · {readMinutes} min read</span>
+    <div className="flex flex-col h-full relative" style={note.color ? { boxShadow: `inset 4px 0 0 ${note.color}` } : undefined}>
+      <ShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        noteId={note.id}
+        isPublic={!!note.is_public}
+        shareToken={note.share_token ?? null}
+        onUpdate={(patch) => onChange({ ...note, ...patch })}
+      />
+
+      {!focusMode && (
+      <div className="flex items-center justify-between px-3 md:px-10 py-3 md:py-4 border-b gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            Edited {new Date(note.updated_at).toLocaleString()}
+          </span>
+          {user && <TagPicker noteId={note.id} userId={user.id} />}
+        </div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="hidden md:inline">{wordCount} words · {charCount} chars · {readMinutes} min read</span>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8" title="Note color">
+                <Palette className="h-4 w-4" style={note.color ? { color: note.color } : undefined} />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-2" align="end">
+              <div className="flex gap-1.5">
+                {COLORS.map((c) => (
+                  <button
+                    key={c.label}
+                    onClick={() => setColor(c.value)}
+                    className={`h-6 w-6 rounded-full border-2 ${note.color === c.value ? "border-foreground" : "border-transparent"}`}
+                    style={{ background: c.value || "transparent", outline: c.value ? "none" : "1px dashed currentColor" }}
+                    title={c.label}
+                  />
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShareOpen(true)} title="Share">
+            <Share2 className="h-4 w-4" style={note.is_public ? { color: "hsl(var(--primary))" } : undefined} />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setFocusMode(true)} title="Focus mode">
+            <Maximize2 className="h-4 w-4" />
+          </Button>
           <span className="flex items-center gap-1.5">
             {saving === "saving" && (<><Loader2 className="h-3 w-3 animate-spin" /> Saving…</>)}
             {saving === "saved" && (<><Check className="h-3 w-3" /> Saved</>)}
           </span>
         </div>
       </div>
+      )}
 
       {/* Formatting toolbar */}
+      {!focusMode && (
       <div className="flex items-center gap-1.5 flex-wrap px-3 md:px-10 py-2 border-b bg-secondary/30 overflow-x-auto">
         <Select value={font} onValueChange={applyFont}>
           <SelectTrigger className="h-8 w-[120px] text-xs"><SelectValue /></SelectTrigger>
@@ -235,6 +347,12 @@ export const NoteEditor = ({ note, onChange }: Props) => {
         </Button>
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => exec("formatBlock", "H2")} title="Heading">
           <Heading2 className="h-4 w-4" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={insertChecklist} title="Insert checklist">
+          <ListChecks className="h-4 w-4" />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={clearFormatting} title="Clear formatting">
+          <Eraser className="h-4 w-4" />
         </Button>
         <div className="w-px h-5 bg-border mx-1" />
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={() => { document.execCommand("styleWithCSS", false, "true"); exec("hiliteColor", "#fff59d"); }} title="Highlighter">
@@ -276,9 +394,12 @@ export const NoteEditor = ({ note, onChange }: Props) => {
             <DropdownMenuItem onClick={() => runAI("improve")}>
               <Wand2 className="h-4 w-4 mr-2" /> Improve writing
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => runAI("continue")}>
-              <Sparkles className="h-4 w-4 mr-2" /> Continue writing
-            </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => runAI("continue")}>
+            <Sparkles className="h-4 w-4 mr-2" /> Continue writing
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={generateTitle}>
+            <Wand2 className="h-4 w-4 mr-2" /> Generate title
+          </DropdownMenuItem>
             <DropdownMenuItem onClick={generateImage}>
               <ImageIcon className="h-4 w-4 mr-2" /> Generate image
             </DropdownMenuItem>
@@ -293,8 +414,20 @@ export const NoteEditor = ({ note, onChange }: Props) => {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      )}
 
-      <div className="flex-1 overflow-auto px-4 md:px-10 py-5 md:py-8">
+      {focusMode && (
+        <button
+          type="button"
+          onClick={() => setFocusMode(false)}
+          className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md bg-card border shadow-sm hover:bg-accent"
+          title="Exit focus mode"
+        >
+          <Minimize2 className="h-3.5 w-3.5" /> Exit focus
+        </button>
+      )}
+
+      <div className={`flex-1 overflow-auto ${focusMode ? "px-4 md:px-32 py-10 md:py-16" : "px-4 md:px-10 py-5 md:py-8"}`}>
         <Input
           value={title}
           onChange={(e) => onTitleChange(e.target.value)}
