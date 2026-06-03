@@ -253,19 +253,59 @@ export const NoteEditor = ({ note, onChange }: Props) => {
   const readMinutes = Math.max(1, Math.round(wordCount / 200));
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-3 md:px-10 py-3 md:py-4 border-b">
-        <span className="text-xs text-muted-foreground">
-          Edited {new Date(note.updated_at).toLocaleString()}
-        </span>
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="hidden sm:inline">{wordCount} words · {charCount} chars · {readMinutes} min read</span>
+    <div className="flex flex-col h-full relative" style={note.color ? { boxShadow: `inset 4px 0 0 ${note.color}` } : undefined}>
+      <ShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        noteId={note.id}
+        isPublic={!!note.is_public}
+        shareToken={note.share_token ?? null}
+        onUpdate={(patch) => onChange({ ...note, ...patch })}
+      />
+
+      {!focusMode && (
+      <div className="flex items-center justify-between px-3 md:px-10 py-3 md:py-4 border-b gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
+            Edited {new Date(note.updated_at).toLocaleString()}
+          </span>
+          {user && <TagPicker noteId={note.id} userId={user.id} />}
+        </div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="hidden md:inline">{wordCount} words · {charCount} chars · {readMinutes} min read</span>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" className="h-8 w-8" title="Note color">
+                <Palette className="h-4 w-4" style={note.color ? { color: note.color } : undefined} />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-2" align="end">
+              <div className="flex gap-1.5">
+                {COLORS.map((c) => (
+                  <button
+                    key={c.label}
+                    onClick={() => setColor(c.value)}
+                    className={`h-6 w-6 rounded-full border-2 ${note.color === c.value ? "border-foreground" : "border-transparent"}`}
+                    style={{ background: c.value || "transparent", outline: c.value ? "none" : "1px dashed currentColor" }}
+                    title={c.label}
+                  />
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShareOpen(true)} title="Share">
+            <Share2 className="h-4 w-4" style={note.is_public ? { color: "hsl(var(--primary))" } : undefined} />
+          </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setFocusMode(true)} title="Focus mode">
+            <Maximize2 className="h-4 w-4" />
+          </Button>
           <span className="flex items-center gap-1.5">
             {saving === "saving" && (<><Loader2 className="h-3 w-3 animate-spin" /> Saving…</>)}
             {saving === "saved" && (<><Check className="h-3 w-3" /> Saved</>)}
           </span>
         </div>
       </div>
+      )}
 
       {/* Formatting toolbar */}
       <div className="flex items-center gap-1.5 flex-wrap px-3 md:px-10 py-2 border-b bg-secondary/30 overflow-x-auto">
