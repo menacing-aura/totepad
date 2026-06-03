@@ -41,32 +41,107 @@ export type Database = {
         }
         Relationships: []
       }
+      note_tags: {
+        Row: {
+          created_at: string
+          note_id: string
+          tag_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          note_id: string
+          tag_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          note_id?: string
+          tag_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_tags_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "note_tags_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "tags"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notes: {
         Row: {
+          color: string | null
           content: string
           created_at: string
+          deleted_at: string | null
           id: string
+          is_deleted: boolean
+          is_public: boolean
           pinned: boolean
+          share_token: string | null
           title: string
           updated_at: string
           user_id: string
         }
         Insert: {
+          color?: string | null
           content?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
+          is_deleted?: boolean
+          is_public?: boolean
           pinned?: boolean
+          share_token?: string | null
           title?: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          color?: string | null
           content?: string
           created_at?: string
+          deleted_at?: string | null
           id?: string
+          is_deleted?: boolean
+          is_public?: boolean
           pinned?: boolean
+          share_token?: string | null
           title?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tags: {
+        Row: {
+          color: string
+          created_at: string
+          id: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          id?: string
+          name?: string
           user_id?: string
         }
         Relationships: []
@@ -76,7 +151,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      purge_old_trash: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never
