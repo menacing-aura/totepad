@@ -16,6 +16,9 @@ const schema = z.object({
   password: z.string().min(6, "At least 6 characters").max(72),
 });
 
+const safeNext = (value: string | null) =>
+  value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
+
 const Auth = () => {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
@@ -23,10 +26,14 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const next = safeNext(new URLSearchParams(window.location.search).get("next"));
 
   useEffect(() => {
-    if (!loading && user) navigate("/", { replace: true });
-  }, [user, loading, navigate]);
+    if (!loading && user) {
+      if (next !== "/") window.location.replace(next);
+      else navigate("/", { replace: true });
+    }
+  }, [user, loading, navigate, next]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,7 +48,7 @@ const Auth = () => {
         const { error } = await supabase.auth.signUp({
           email: parsed.data.email,
           password: parsed.data.password,
-          options: { emailRedirectTo: `${window.location.origin}/` },
+          options: { emailRedirectTo: `${window.location.origin}${next}` },
         });
         if (error) throw error;
         toast.success("Account created! Check your email to confirm.");
@@ -52,7 +59,8 @@ const Auth = () => {
         });
         if (error) throw error;
         toast.success("Welcome back");
-        navigate("/", { replace: true });
+        if (next !== "/") window.location.replace(next);
+        else navigate("/", { replace: true });
       }
     } catch (err: any) {
       toast.error(err.message ?? "Something went wrong");
@@ -64,7 +72,7 @@ const Auth = () => {
   const handleGoogle = async () => {
     setSubmitting(true);
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+      redirect_uri: `${window.location.origin}${next}`,
     });
     if (result.error) {
       toast.error("Google sign-in failed");
@@ -72,7 +80,8 @@ const Auth = () => {
       return;
     }
     if (result.redirected) return;
-    navigate("/", { replace: true });
+    if (next !== "/") window.location.replace(next);
+    else navigate("/", { replace: true });
   };
 
   return (
