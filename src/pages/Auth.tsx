@@ -16,6 +16,9 @@ const schema = z.object({
   password: z.string().min(6, "At least 6 characters").max(72),
 });
 
+const safeNext = (value: string | null) =>
+  value && value.startsWith("/") && !value.startsWith("//") ? value : "/";
+
 const Auth = () => {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
@@ -23,10 +26,14 @@ const Auth = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const next = safeNext(new URLSearchParams(window.location.search).get("next"));
 
   useEffect(() => {
-    if (!loading && user) navigate("/", { replace: true });
-  }, [user, loading, navigate]);
+    if (!loading && user) {
+      if (next !== "/") window.location.replace(next);
+      else navigate("/", { replace: true });
+    }
+  }, [user, loading, navigate, next]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
