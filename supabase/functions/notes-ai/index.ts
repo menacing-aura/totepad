@@ -35,10 +35,15 @@ const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type Provider = "groq" | "openrouter" | "lovable";
+type Provider = "groq" | "openrouter" | "lovable" | "keyless";
+
+// Keyless, free public endpoint (no API key required) — used as the very last resort.
+const KEYLESS_URL = "https://text.pollinations.ai/openai";
+const KEYLESS_MODELS = ["openai", "mistral"];
 
 function buildHeaders(provider: Provider, authKey: string): Record<string, string> {
   const base: Record<string, string> = { "Content-Type": "application/json" };
+  if (provider === "keyless") return base;
   if (provider === "lovable") {
     base["Lovable-API-Key"] = authKey;
     return base;
@@ -50,6 +55,7 @@ function buildHeaders(provider: Provider, authKey: string): Record<string, strin
   }
   return base;
 }
+
 
 async function callTextModel(
   endpoint: string,
@@ -97,9 +103,8 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
     const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
-    if (!GROQ_API_KEY && !OPENROUTER_API_KEY && !LOVABLE_API_KEY) {
-      throw new Error("No AI provider configured");
-    }
+    // No hard requirement for keys anymore: the keyless fallback always exists.
+
 
     // Auth check
     const authHeader = req.headers.get("Authorization");
@@ -237,6 +242,17 @@ serve(async (req) => {
     if (LOVABLE_API_KEY) {
       attempts.push({ name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: LOVABLE_API_KEY, body: lovableBody, provider: "lovable" });
     }
+    // Final keyless fallback — free, no API key needed.
+    for (const model of KEYLESS_MODELS) {
+      attempts.push({
+        name: `keyless:${model}`,
+        url: KEYLESS_URL,
+        key: "",
+        body: { model, messages: chatMessages },
+        provider: "keyless",
+      });
+    }
+
 
     let resp!: Response;
     for (let i = 0; i < attempts.length; i++) {
