@@ -450,7 +450,7 @@ const Notes = () => {
         onOpenChange={setPaletteOpen}
         notes={notes.map((n) => ({ id: n.id, title: n.title }))}
         onSelectNote={(id) => { setView("active"); setActiveId(id); }}
-        onNewNote={createNote}
+        onNewNote={() => createNote()}
         onOpenTrash={() => setView("trash")}
         onOpenStats={() => setStatsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
@@ -601,7 +601,7 @@ const Notes = () => {
                 {view === "trash" ? "Trash is empty" : "Create your first note to get started"}
               </p>
               {view === "active" && (
-                <Button onClick={createNote} style={{ background: "var(--gradient-accent)" }}>
+                <Button onClick={() => createNote()} style={{ background: "var(--gradient-accent)" }}>
                   <Plus className="h-4 w-4 mr-1.5" /> New note
                 </Button>
               )}
