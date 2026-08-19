@@ -268,14 +268,21 @@ const Notes = () => {
   const renderSidebar = () => (
     <>
       <div className="p-3 space-y-2">
-        <Button
-          onClick={() => { createNote(); setSidebarOpen(false); }}
-          className="w-full"
-          style={{ background: "var(--gradient-accent)" }}
-          disabled={view === "trash"}
-        >
-          <Plus className="h-4 w-4 mr-1.5" /> New note
-        </Button>
+        <div className="flex gap-1.5">
+          <Button
+            onClick={() => { createNote(); setSidebarOpen(false); }}
+            className="flex-1"
+            style={{ background: "var(--gradient-accent)" }}
+            disabled={view === "trash"}
+          >
+            <Plus className="h-4 w-4 mr-1.5" /> New note
+          </Button>
+          <TemplatePicker
+            disabled={view === "trash"}
+            onPick={(t) => { createNote(t); setSidebarOpen(false); }}
+          />
+        </div>
+
         <div className="flex rounded-md border bg-background p-0.5 text-xs">
           <button
             onClick={() => { setView("active"); setActiveId(notes[0]?.id ?? null); }}
