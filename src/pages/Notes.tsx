@@ -9,11 +9,13 @@ import { AIChatDialog } from "@/components/AIChatDialog";
 import { KeyboardShortcutsDialog } from "@/components/KeyboardShortcutsDialog";
 import { CommandPalette } from "@/components/CommandPalette";
 import { StatsDialog } from "@/components/StatsDialog";
+import { TemplatePicker, type NoteTemplate } from "@/components/TemplatePicker";
 import {
   BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown,
   Menu, Pin, PinOff, Moon, Sun, Settings, Keyboard, ArrowUpDown, BarChart3, Copy as CopyIcon,
-  Undo2, ArchiveRestore, Command as CmdIcon,
+  Undo2, ArchiveRestore, Command as CmdIcon, Printer, ClipboardCopy, Upload, DatabaseBackup,
 } from "lucide-react";
+
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -91,11 +93,15 @@ const Notes = () => {
     setLoading(false);
   };
 
-  const createNote = async () => {
+  const createNote = async (template?: NoteTemplate) => {
     if (!user) return;
     const { data, error } = await supabase
       .from("notes")
-      .insert({ user_id: user.id, title: "Untitled", content: "" })
+      .insert({
+        user_id: user.id,
+        title: template?.title || "Untitled",
+        content: template?.content || "",
+      })
       .select()
       .single();
     if (error) { toast.error("Could not create note"); return; }
@@ -104,6 +110,7 @@ const Notes = () => {
     setActiveId(n.id);
     setView("active");
   };
+
 
   // Soft delete (move to trash)
   const softDelete = async (id: string) => {
@@ -251,7 +258,88 @@ const Notes = () => {
     toast.success("PDF downloaded");
   };
 
+  // Full backup of every note as a JSON file.
+  const exportAll = () => {
+    const payload = {
+      app: "TOTE NOTEPAD",
+      exported_at: new Date().toISOString(),
+      notes: [...notes, ...trash].map((n) => ({
+        title: n.title, content: n.content, color: n.color, pinned: n.pinned,
+        created_at: n.created_at, updated_at: n.updated_at, is_deleted: n.is_deleted,
+      })),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `tote-notepad-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Backed up ${payload.notes.length} notes`);
+  };
+
+  // Import notes from a JSON backup or plain .md/.txt files.
+  const importFiles = async (files: FileList | null) => {
+    if (!files?.length || !user) return;
+    const rows: { user_id: string; title: string; content: string }[] = [];
+    for (const file of Array.from(files).slice(0, 50)) {
+      const text = (await file.text()).slice(0, 200_000);
+      if (file.name.endsWith(".json")) {
+        try {
+          const parsed = JSON.parse(text);
+          const items = Array.isArray(parsed) ? parsed : parsed?.notes;
+          if (Array.isArray(items)) {
+            items.slice(0, 200).forEach((i: any) => {
+              rows.push({
+                user_id: user.id,
+                title: String(i?.title || "Untitled").slice(0, 200),
+                content: String(i?.content || "").slice(0, 200_000),
+              });
+            });
+          }
+        } catch { toast.error(`${file.name} is not valid JSON`); }
+      } else {
+        const [first, ...rest] = text.split("\n");
+        const title = first.replace(/^#\s*/, "").trim().slice(0, 200) || file.name.replace(/\.[^.]+$/, "");
+        const body = rest.join("\n").trim();
+        rows.push({
+          user_id: user.id,
+          title,
+          content: body.split("\n").map((l) => `<p>${l.replace(/</g, "&lt;") || "<br>"}</p>`).join(""),
+        });
+      }
+    }
+    if (!rows.length) { toast.error("Nothing to import"); return; }
+    const { data, error } = await supabase.from("notes").insert(rows).select();
+    if (error) { toast.error("Import failed"); return; }
+    setNotes((prev) => [...(data as Note[]), ...prev]);
+    setView("active");
+    setActiveId((data as Note[])[0]?.id ?? null);
+    toast.success(`Imported ${rows.length} note${rows.length === 1 ? "" : "s"}`);
+  };
+
+  const copyNoteText = async (n: Note) => {
+    try {
+      await navigator.clipboard.writeText(`${n.title || "Untitled"}\n\n${stripHtml(n.content || "")}`);
+      toast.success("Note copied to clipboard");
+    } catch { toast.error("Could not copy"); }
+  };
+
+  const printNote = (n: Note) => {
+    const w = window.open("", "_blank", "width=800,height=900");
+    if (!w) { toast.error("Allow pop-ups to print"); return; }
+    w.document.write(
+      `<html><head><title>${(n.title || "Untitled").replace(/</g, "&lt;")}</title>` +
+      `<style>body{font-family:Georgia,serif;max-width:42rem;margin:3rem auto;line-height:1.6;padding:0 1rem}h1{font-size:1.8rem}img{max-width:100%}</style>` +
+      `</head><body><h1>${(n.title || "Untitled").replace(/</g, "&lt;")}</h1>${n.content || ""}</body></html>`
+    );
+    w.document.close();
+    w.focus();
+    w.print();
+  };
+
   const active = list.find((n) => n.id === activeId);
+
 
   const handleSelect = (id: string) => {
     setActiveId(id);
@@ -261,14 +349,21 @@ const Notes = () => {
   const renderSidebar = () => (
     <>
       <div className="p-3 space-y-2">
-        <Button
-          onClick={() => { createNote(); setSidebarOpen(false); }}
-          className="w-full"
-          style={{ background: "var(--gradient-accent)" }}
-          disabled={view === "trash"}
-        >
-          <Plus className="h-4 w-4 mr-1.5" /> New note
-        </Button>
+        <div className="flex gap-1.5">
+          <Button
+            onClick={() => { createNote(); setSidebarOpen(false); }}
+            className="flex-1"
+            style={{ background: "var(--gradient-accent)" }}
+            disabled={view === "trash"}
+          >
+            <Plus className="h-4 w-4 mr-1.5" /> New note
+          </Button>
+          <TemplatePicker
+            disabled={view === "trash"}
+            onPick={(t) => { createNote(t); setSidebarOpen(false); }}
+          />
+        </div>
+
         <div className="flex rounded-md border bg-background p-0.5 text-xs">
           <button
             onClick={() => { setView("active"); setActiveId(notes[0]?.id ?? null); }}
@@ -443,7 +538,7 @@ const Notes = () => {
         onOpenChange={setPaletteOpen}
         notes={notes.map((n) => ({ id: n.id, title: n.title }))}
         onSelectNote={(id) => { setView("active"); setActiveId(id); }}
-        onNewNote={createNote}
+        onNewNote={() => createNote()}
         onOpenTrash={() => setView("trash")}
         onOpenStats={() => setStatsOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
@@ -594,7 +689,7 @@ const Notes = () => {
                 {view === "trash" ? "Trash is empty" : "Create your first note to get started"}
               </p>
               {view === "active" && (
-                <Button onClick={createNote} style={{ background: "var(--gradient-accent)" }}>
+                <Button onClick={() => createNote()} style={{ background: "var(--gradient-accent)" }}>
                   <Plus className="h-4 w-4 mr-1.5" /> New note
                 </Button>
               )}
