@@ -151,6 +151,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      get_shared_note: {
+        Args: { _token: string }
+        Returns: {
+          color: string
+          content: string
+          id: string
+          title: string
+          updated_at: string
+        }[]
+      }
       purge_old_trash: { Args: never; Returns: undefined }
     }
     Enums: {
