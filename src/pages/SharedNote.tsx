@@ -21,13 +21,8 @@ const SharedNote = () => {
     if (!token) return;
     document.title = "Shared note — TOTE NOTEPAD";
     (async () => {
-      const { data, error } = await supabase
-        .from("notes")
-        .select("id, title, content, updated_at, color")
-        .eq("share_token", token)
-        .eq("is_public", true)
-        .eq("is_deleted", false)
-        .maybeSingle();
+      const { data: rows, error } = await supabase.rpc("get_shared_note", { _token: token });
+      const data = Array.isArray(rows) ? rows[0] : rows;
       if (error || !data) {
         setError("This note is not available.");
       } else {
