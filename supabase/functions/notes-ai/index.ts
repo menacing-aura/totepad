@@ -242,6 +242,17 @@ serve(async (req) => {
     if (LOVABLE_API_KEY) {
       attempts.push({ name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: LOVABLE_API_KEY, body: lovableBody, provider: "lovable" });
     }
+    // Final keyless fallback — free, no API key needed.
+    for (const model of KEYLESS_MODELS) {
+      attempts.push({
+        name: `keyless:${model}`,
+        url: KEYLESS_URL,
+        key: "",
+        body: { model, messages: chatMessages },
+        provider: "keyless",
+      });
+    }
+
 
     let resp!: Response;
     for (let i = 0; i < attempts.length; i++) {
