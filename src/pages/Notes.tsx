@@ -9,11 +9,13 @@ import { AIChatDialog } from "@/components/AIChatDialog";
 import { KeyboardShortcutsDialog } from "@/components/KeyboardShortcutsDialog";
 import { CommandPalette } from "@/components/CommandPalette";
 import { StatsDialog } from "@/components/StatsDialog";
+import { TemplatePicker, type NoteTemplate } from "@/components/TemplatePicker";
 import {
   BookOpen, Plus, Search, Trash2, LogOut, FileText, ExternalLink, Download, FileDown,
   Menu, Pin, PinOff, Moon, Sun, Settings, Keyboard, ArrowUpDown, BarChart3, Copy as CopyIcon,
-  Undo2, ArchiveRestore, Command as CmdIcon,
+  Undo2, ArchiveRestore, Command as CmdIcon, Printer, ClipboardCopy, Upload, DatabaseBackup,
 } from "lucide-react";
+
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
