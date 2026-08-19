@@ -93,11 +93,15 @@ const Notes = () => {
     setLoading(false);
   };
 
-  const createNote = async () => {
+  const createNote = async (template?: NoteTemplate) => {
     if (!user) return;
     const { data, error } = await supabase
       .from("notes")
-      .insert({ user_id: user.id, title: "Untitled", content: "" })
+      .insert({
+        user_id: user.id,
+        title: template?.title || "Untitled",
+        content: template?.content || "",
+      })
       .select()
       .single();
     if (error) { toast.error("Could not create note"); return; }
@@ -106,6 +110,7 @@ const Notes = () => {
     setActiveId(n.id);
     setView("active");
   };
+
 
   // Soft delete (move to trash)
   const softDelete = async (id: string) => {
