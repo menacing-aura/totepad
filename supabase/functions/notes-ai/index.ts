@@ -35,10 +35,15 @@ const jsonHeaders = { ...corsHeaders, "Content-Type": "application/json" };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type Provider = "groq" | "openrouter" | "lovable";
+type Provider = "groq" | "openrouter" | "lovable" | "keyless";
+
+// Keyless, free public endpoint (no API key required) — used as the very last resort.
+const KEYLESS_URL = "https://text.pollinations.ai/openai";
+const KEYLESS_MODELS = ["openai", "mistral"];
 
 function buildHeaders(provider: Provider, authKey: string): Record<string, string> {
   const base: Record<string, string> = { "Content-Type": "application/json" };
+  if (provider === "keyless") return base;
   if (provider === "lovable") {
     base["Lovable-API-Key"] = authKey;
     return base;
@@ -50,6 +55,7 @@ function buildHeaders(provider: Provider, authKey: string): Record<string, strin
   }
   return base;
 }
+
 
 async function callTextModel(
   endpoint: string,
