@@ -103,9 +103,8 @@ serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY");
     const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY");
-    if (!GROQ_API_KEY && !OPENROUTER_API_KEY && !LOVABLE_API_KEY) {
-      throw new Error("No AI provider configured");
-    }
+    // No hard requirement for keys anymore: the keyless fallback always exists.
+
 
     // Auth check
     const authHeader = req.headers.get("Authorization");
