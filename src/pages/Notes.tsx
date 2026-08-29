@@ -533,7 +533,16 @@ const Notes = () => {
 
   return (
     <div className="h-screen flex flex-col bg-background">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,.md,.txt,.markdown"
+        multiple
+        className="hidden"
+        onChange={(e) => { importFiles(e.target.files); e.target.value = ""; }}
+      />
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+
       <StatsDialog open={statsOpen} onOpenChange={setStatsOpen} notes={notes} />
       <CommandPalette
         open={paletteOpen}
