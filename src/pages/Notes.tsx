@@ -626,6 +626,13 @@ const Notes = () => {
               <DropdownMenuItem onClick={() => setStatsOpen(true)}>
                 <BarChart3 className="h-4 w-4 mr-2" /> View stats
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={exportAll}>
+                <DatabaseBackup className="h-4 w-4 mr-2" /> Backup all notes (JSON)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                <Upload className="h-4 w-4 mr-2" /> Import notes
+              </DropdownMenuItem>
+
               <DropdownMenuItem onClick={() => setPaletteOpen(true)}>
                 <CmdIcon className="h-4 w-4 mr-2" /> Command palette
               </DropdownMenuItem>
