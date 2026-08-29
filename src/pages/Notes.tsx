@@ -601,7 +601,14 @@ const Notes = () => {
                 <DropdownMenuItem onClick={() => exportMarkdown(active)}>
                   <FileText className="h-4 w-4 mr-2" /> Download as Markdown
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => printNote(active)}>
+                  <Printer className="h-4 w-4 mr-2" /> Print note
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => copyNoteText(active)}>
+                  <ClipboardCopy className="h-4 w-4 mr-2" /> Copy text
+                </DropdownMenuItem>
               </DropdownMenuContent>
+
             </DropdownMenu>
           )}
           <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-9 w-9" title="Toggle theme">
