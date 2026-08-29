@@ -63,6 +63,8 @@ const Notes = () => {
   const [sortMode, setSortMode] = useState<SortMode>(() => (localStorage.getItem("sortMode") as SortMode) || "updated");
   const isMobile = useIsMobile();
   const searchRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
 
   useEffect(() => {
     document.title = "TOTE NOTEPAD — Your notes";
