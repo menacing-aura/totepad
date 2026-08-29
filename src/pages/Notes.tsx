@@ -63,6 +63,8 @@ const Notes = () => {
   const [sortMode, setSortMode] = useState<SortMode>(() => (localStorage.getItem("sortMode") as SortMode) || "updated");
   const isMobile = useIsMobile();
   const searchRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
 
   useEffect(() => {
     document.title = "TOTE NOTEPAD — Your notes";
@@ -531,7 +533,16 @@ const Notes = () => {
 
   return (
     <div className="h-screen flex flex-col bg-background">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,.md,.txt,.markdown"
+        multiple
+        className="hidden"
+        onChange={(e) => { importFiles(e.target.files); e.target.value = ""; }}
+      />
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+
       <StatsDialog open={statsOpen} onOpenChange={setStatsOpen} notes={notes} />
       <CommandPalette
         open={paletteOpen}
@@ -601,7 +612,14 @@ const Notes = () => {
                 <DropdownMenuItem onClick={() => exportMarkdown(active)}>
                   <FileText className="h-4 w-4 mr-2" /> Download as Markdown
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => printNote(active)}>
+                  <Printer className="h-4 w-4 mr-2" /> Print note
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => copyNoteText(active)}>
+                  <ClipboardCopy className="h-4 w-4 mr-2" /> Copy text
+                </DropdownMenuItem>
               </DropdownMenuContent>
+
             </DropdownMenu>
           )}
           <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-9 w-9" title="Toggle theme">
@@ -619,6 +637,13 @@ const Notes = () => {
               <DropdownMenuItem onClick={() => setStatsOpen(true)}>
                 <BarChart3 className="h-4 w-4 mr-2" /> View stats
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={exportAll}>
+                <DatabaseBackup className="h-4 w-4 mr-2" /> Backup all notes (JSON)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                <Upload className="h-4 w-4 mr-2" /> Import notes
+              </DropdownMenuItem>
+
               <DropdownMenuItem onClick={() => setPaletteOpen(true)}>
                 <CmdIcon className="h-4 w-4 mr-2" /> Command palette
               </DropdownMenuItem>
