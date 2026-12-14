@@ -7,9 +7,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
+
 import { toast } from "sonner";
-import { BookOpen, Loader2 } from "lucide-react";
+import { BookOpen, Loader2, ArrowUpRight, ShieldCheck } from "lucide-react";
 
 const schema = z.object({
   email: z.string().trim().email("Enter a valid email").max(255),
@@ -85,17 +85,16 @@ const Auth = () => {
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-12 relative overflow-hidden" style={{ background: "var(--gradient-warm)" }}>
-      <div className="absolute inset-0 opacity-40 pointer-events-none" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, hsl(var(--accent) / 0.4), transparent 40%), radial-gradient(circle at 80% 70%, hsl(60 90% 70% / 0.5), transparent 45%)" }} />
-      <div className="w-full max-w-md relative">
-        <Link to="/" className="flex items-center justify-center gap-3 mb-8 group">
-          <div className="h-11 w-11 rounded-2xl bg-primary flex items-center justify-center shadow-[var(--shadow-soft)] group-hover:rotate-[-6deg] transition-transform">
-            <BookOpen className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <span className="font-display text-2xl font-bold tracking-tight">TOTE NOTEPAD</span>
-        </Link>
-
-        <Card className="p-8 shadow-[var(--shadow-paper)] border-2">
+    <main className="auth-shell">
+      <div className="auth-layout">
+        <section className="auth-brand">
+          <div className="studio-enter"><div className="flex items-center gap-2 text-xs uppercase tracking-widest mb-8"><BookOpen className="h-5 w-5" /> A space of your own</div><h1 className="auth-brand-name font-bold">TOTE<br/>NOTEPAD<span className="text-accent">.</span></h1><p className="text-sm mt-5 opacity-70">Make room for your next idea.</p></div>
+          <div className="auth-visual" aria-hidden="true"><div className="auth-notebook"><p className="text-xs uppercase tracking-widest">Volume 01 / Personal</p><p className="font-display text-4xl mt-9">A little<br/>space.<br/>Big ideas.</p><div className="notebook-lines"/><div className="notebook-stamp"><ArrowUpRight className="h-7 w-7"/></div></div></div>
+          <a href="https://syntaxoverride.base44.app/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs opacity-70 hover:opacity-100">Syntax Override <ArrowUpRight className="h-3 w-3"/></a>
+        </section>
+        <section className="auth-form-band"><div className="w-full max-w-sm studio-enter">
+        <div className="flex items-center gap-2 mb-10 text-xs uppercase tracking-widest text-muted-foreground"><ShieldCheck className="h-4 w-4 text-primary"/> Your private workspace</div>
+        <div>
           <h1 className="text-3xl mb-2 font-display font-bold">{mode === "signin" ? "Welcome back" : "Start your notepad"}</h1>
           <p className="text-muted-foreground mb-6 text-sm">
             {mode === "signin" ? "Sign in to your private notes" : "Create an account in seconds"}
@@ -143,15 +142,16 @@ const Auth = () => {
 
           <p className="text-center text-sm text-muted-foreground mt-6">
             {mode === "signin" ? "New here?" : "Already have an account?"}{" "}
-            <button
+            <Button
+              variant="link"
               type="button"
               onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
               className="text-primary font-medium hover:underline"
             >
               {mode === "signin" ? "Create an account" : "Sign in"}
-            </button>
+            </Button>
           </p>
-        </Card>
+        </div>
 
         <p className="text-center text-xs text-muted-foreground mt-6">
           Part of the{" "}
@@ -165,7 +165,7 @@ const Auth = () => {
           </a>{" "}
           ecosystem
         </p>
-      </div>
+      </div></section></div>
     </main>
   );
 };

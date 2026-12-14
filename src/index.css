@@ -16,44 +16,50 @@ a[href*="lovable.dev?utm"] {
 @layer base {
   :root {
     /* Bold, modern editorial palette */
-    --background: 48 30% 96%;
-    --foreground: 240 10% 8%;
+    --background: 160 12% 96%;
+    --foreground: 160 14% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 8%;
+    --card-foreground: 160 14% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 8%;
+    --popover-foreground: 160 14% 10%;
 
-    --primary: 240 10% 8%;
-    --primary-foreground: 48 30% 96%;
+    --primary: 158 45% 24%;
+    --primary-foreground: 160 12% 96%;
 
-    --secondary: 48 20% 92%;
-    --secondary-foreground: 240 10% 8%;
+    --secondary: 150 10% 92%;
+    --secondary-foreground: 160 14% 10%;
 
-    --muted: 48 15% 93%;
+    --muted: 150 8% 93%;
     --muted-foreground: 240 5% 40%;
 
-    --accent: 84 80% 55%;
-    --accent-foreground: 240 10% 8%;
+    --accent: 80 75% 52%;
+    --accent-foreground: 160 14% 10%;
 
     --destructive: 0 75% 55%;
     --destructive-foreground: 0 0% 100%;
 
     --border: 240 6% 88%;
     --input: 240 6% 88%;
-    --ring: 84 80% 55%;
+    --ring: 80 75% 52%;
 
-    --radius: 1rem;
+    --radius: 0.5rem;
 
-    --paper-line: 240 10% 88%;
+    --paper-line: 150 10% 87%;
+    --studio-ink: 160 14% 10%;
+    --studio-paper: 150 15% 96%;
+    --studio-lime: 80 75% 64%;
+    --status-idea: 15 80% 62%;
+    --status-writing: 195 65% 49%;
+    --status-done: 155 50% 43%;
 
     --gradient-warm: linear-gradient(135deg, hsl(48 35% 95%) 0%, hsl(60 40% 90%) 50%, hsl(84 60% 85%) 100%);
-    --gradient-accent: linear-gradient(135deg, hsl(84 80% 55%), hsl(60 90% 60%));
-    --gradient-bold: linear-gradient(135deg, hsl(240 10% 8%) 0%, hsl(260 30% 18%) 100%);
-    --shadow-paper: 0 1px 2px hsl(240 10% 8% / 0.06), 0 12px 32px -16px hsl(240 10% 8% / 0.18);
-    --shadow-soft: 0 4px 16px -8px hsl(240 10% 8% / 0.18);
-    --shadow-glow: 0 0 0 1px hsl(84 80% 55% / 0.3), 0 8px 32px -8px hsl(84 80% 55% / 0.4);
+    --gradient-accent: linear-gradient(135deg, hsl(80 75% 52%), hsl(60 90% 60%));
+    --gradient-bold: linear-gradient(135deg, hsl(160 14% 10%) 0%, hsl(260 30% 18%) 100%);
+    --shadow-paper: 0 1px 2px hsl(160 14% 10% / 0.06), 0 12px 32px -16px hsl(160 14% 10% / 0.18);
+    --shadow-soft: 0 4px 16px -8px hsl(160 14% 10% / 0.18);
+    --shadow-glow: 0 0 0 1px hsl(80 75% 52% / 0.3), 0 8px 32px -8px hsl(80 75% 52% / 0.4);
 
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
@@ -66,26 +72,26 @@ a[href*="lovable.dev?utm"] {
   }
 
   .dark {
-    --background: 25 18% 9%;
-    --foreground: 40 30% 92%;
-    --card: 25 18% 11%;
-    --card-foreground: 40 30% 92%;
-    --popover: 25 18% 11%;
-    --popover-foreground: 40 30% 92%;
-    --primary: 35 75% 60%;
-    --primary-foreground: 25 30% 10%;
-    --secondary: 25 12% 18%;
-    --secondary-foreground: 40 30% 92%;
-    --muted: 25 12% 16%;
-    --muted-foreground: 40 12% 65%;
-    --accent: 35 75% 55%;
-    --accent-foreground: 25 30% 10%;
+    --background: 160 10% 7%;
+    --foreground: 150 10% 94%;
+    --card: 160 9% 10%;
+    --card-foreground: 150 10% 94%;
+    --popover: 160 9% 10%;
+    --popover-foreground: 150 10% 94%;
+    --primary: 80 75% 64%;
+    --primary-foreground: 160 15% 10%;
+    --secondary: 160 8% 16%;
+    --secondary-foreground: 150 10% 94%;
+    --muted: 160 8% 14%;
+    --muted-foreground: 150 7% 64%;
+    --accent: 80 70% 60%;
+    --accent-foreground: 160 15% 10%;
     --destructive: 0 62% 45%;
-    --destructive-foreground: 40 30% 92%;
-    --border: 25 12% 20%;
-    --input: 25 12% 20%;
-    --ring: 35 75% 55%;
-    --paper-line: 25 12% 22%;
+    --destructive-foreground: 150 10% 94%;
+    --border: 160 8% 21%;
+    --input: 160 8% 21%;
+    --ring: 80 70% 60%;
+    --paper-line: 160 8% 20%;
   }
 }
 
@@ -95,15 +101,15 @@ a[href*="lovable.dev?utm"] {
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
   }
   h1, h2, h3, h4 {
     font-family: 'Fraunces', Georgia, serif;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
   }
   .font-display {
     font-family: 'Fraunces', Georgia, serif;
-    letter-spacing: -0.04em;
+    letter-spacing: 0;
   }
 }
 
@@ -117,4 +123,44 @@ a[href*="lovable.dev?utm"] {
       hsl(var(--paper-line) / 0.5) 32px
     );
   }
+}
+
+@layer components {
+  .workspace-shell { background: hsl(var(--background)); }
+  .workspace-shell header { box-shadow: var(--shadow-soft); z-index: 10; }
+  .workspace-shell header .font-display { font-family: 'Avenir Next', 'Segoe UI', sans-serif; letter-spacing: 0; }
+  .note-list-item { border: 1px solid transparent; cursor: pointer; transition: transform 180ms ease, background 180ms ease, border-color 180ms ease; }
+  .note-list-item:hover { transform: translateX(3px); border-color: hsl(var(--border)); }
+  .note-list-item:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+  .board-note { box-shadow: var(--shadow-soft); transition: transform 200ms ease, border-color 200ms ease; }
+  .board-note:hover { transform: translateY(-3px); border-color: hsl(var(--primary) / .4); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .status-idea { background: hsl(var(--status-idea)); }
+  .status-writing { background: hsl(var(--status-writing)); }
+  .status-done { background: hsl(var(--status-done)); }
+  .studio-enter { animation: studio-enter 350ms ease-out both; }
+  .auth-shell { background: hsl(var(--studio-ink)); color: hsl(var(--studio-paper)); }
+  .auth-layout { display: grid; grid-template-columns: 1fr 1fr; min-height: 100dvh; width: 100%; }
+  .auth-brand { padding: 48px 8%; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; position: relative; }
+  .auth-brand-name { font-size: 40px; line-height: 1.15; max-width: 360px; font-family: 'Avenir Next', 'Segoe UI', sans-serif; }
+  .auth-visual { position: relative; align-self: center; width: min(330px, 85%); aspect-ratio: 4 / 5; margin: 50px 0; transform: rotate(-7deg); animation: notebook-arrive 900ms ease-out both; }
+  .auth-notebook { position: absolute; inset: 0; border-radius: 6px; background: hsl(var(--studio-lime)); color: hsl(var(--studio-ink)); padding: 30px 30px 30px 42px; box-shadow: 12px 12px 0 hsl(var(--studio-paper) / .12); }
+  .auth-notebook::before { content: ''; position: absolute; left: 18px; top: 0; bottom: 0; border-left: 2px solid hsl(var(--studio-ink) / .25); }
+  .notebook-lines { height: 45%; margin-top: 35px; background: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, hsl(var(--studio-ink) / .2) 27px, hsl(var(--studio-ink) / .2) 28px); }
+  .notebook-stamp { position: absolute; bottom: 28px; right: 28px; border: 1px solid hsl(var(--studio-ink)); padding: 12px; border-radius: 50%; transform: rotate(12deg); }
+  .auth-form-band { background: hsl(var(--background)); color: hsl(var(--foreground)); padding: 48px 8%; display: flex; align-items: center; justify-content: center; }
+  .auth-form-band input { height: 48px; background: hsl(var(--card)); }
+  .auth-form-band button[type=submit] { height: 48px; }
+}
+@keyframes studio-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes notebook-arrive { from { opacity: 0; transform: translateY(28px) rotate(-2deg); } to { opacity: 1; transform: translateY(0) rotate(-7deg); } }
+@media (max-width: 767px) {
+  .auth-layout { grid-template-columns: 1fr; }
+  .auth-brand { padding: 28px 24px; }
+  .auth-brand-name { font-size: 32px; }
+  .auth-visual { display: none; }
+  .auth-form-band { padding: 32px 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

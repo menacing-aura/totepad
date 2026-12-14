@@ -17,10 +17,13 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
   DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { WritingTools } from "@/components/WritingTools";
+import { WorkspaceBar } from "@/components/WorkspaceBar";
+import { type WorkspaceFields } from "@/lib/writing-tools";
 import { TagPicker } from "@/components/TagPicker";
 import { ShareDialog } from "@/components/ShareDialog";
 
-interface Note {
+interface Note extends WorkspaceFields {
   id: string;
   title: string;
   content: string;
@@ -34,6 +37,8 @@ interface Note {
 interface Props {
   note: Note;
   onChange: (n: Note) => void;
+  notebooks: string[];
+  onWorkspaceUpdate: (patch: WorkspaceFields) => Promise<void>;
 }
 
 const FONTS = [
@@ -53,7 +58,7 @@ const COLORS = [
   { label: "Pink", value: "#ec4899" },
 ];
 
-export const NoteEditor = ({ note, onChange }: Props) => {
+export const NoteEditor = ({ note, onChange, notebooks, onWorkspaceUpdate }: Props) => {
   const { user } = useAuth();
   const [title, setTitle] = useState(note.title);
   const [saving, setSaving] = useState<"idle" | "saving" | "saved">("idle");
@@ -172,7 +177,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
 
   const editorRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
-  const skipNext = useRef(true);
+  const [, refreshContent] = useState(0);
   const contentRef = useRef(note.content);
 
   useEffect(() => {
@@ -182,7 +187,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
       // Render stored content. Supports both plain text (legacy) and HTML.
       editorRef.current.innerHTML = note.content || "";
     }
-    skipNext.current = true;
+
   }, [note.id]);
 
   const scheduleSave = (nextTitle: string, nextContent: string) => {
@@ -208,14 +213,14 @@ export const NoteEditor = ({ note, onChange }: Props) => {
 
   const onTitleChange = (v: string) => {
     setTitle(v);
-    if (skipNext.current) { skipNext.current = false; return; }
+    refreshContent(v => v + 1);
     scheduleSave(v, contentRef.current);
   };
 
   const onContentInput = () => {
     if (!editorRef.current) return;
     contentRef.current = editorRef.current.innerHTML;
-    if (skipNext.current) { skipNext.current = false; return; }
+    refreshContent(v => v + 1);
     scheduleSave(title, contentRef.current);
   };
 
@@ -253,7 +258,7 @@ export const NoteEditor = ({ note, onChange }: Props) => {
   const readMinutes = Math.max(1, Math.round(wordCount / 200));
 
   return (
-    <div className="flex flex-col h-full relative" style={note.color ? { boxShadow: `inset 4px 0 0 ${note.color}` } : undefined}>
+    <div className="flex flex-col h-full relative studio-enter min-w-0" style={note.color ? { boxShadow: `inset 4px 0 0 ${note.color}` } : undefined}>
       <ShareDialog
         open={shareOpen}
         onOpenChange={setShareOpen}
@@ -264,8 +269,8 @@ export const NoteEditor = ({ note, onChange }: Props) => {
       />
 
       {!focusMode && (
-      <div className="flex items-center justify-between px-3 md:px-10 py-3 md:py-4 border-b gap-2">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center justify-between px-3 md:px-10 py-3 md:py-4 border-b gap-2 flex-wrap">
+        <div className="flex items-center gap-3 min-w-0 flex-wrap">
           <span className="text-xs text-muted-foreground whitespace-nowrap">
             Edited {new Date(note.updated_at).toLocaleString()}
           </span>
@@ -306,6 +311,9 @@ export const NoteEditor = ({ note, onChange }: Props) => {
         </div>
       </div>
       )}
+
+      {!focusMode && <WorkspaceBar note={note} notebooks={notebooks} words={wordCount} onUpdate={onWorkspaceUpdate} />}
+      {!focusMode && <WritingTools noteId={note.id} title={title} editor={editorRef} onEdit={onContentInput} onRestore={(nextTitle, html) => { setTitle(nextTitle); if(editorRef.current) editorRef.current.innerHTML = html; contentRef.current = html; refreshContent(v => v + 1); scheduleSave(nextTitle, html); }} />}
 
       {/* Formatting toolbar */}
       {!focusMode && (
@@ -417,14 +425,15 @@ export const NoteEditor = ({ note, onChange }: Props) => {
       )}
 
       {focusMode && (
-        <button
+        <Button
+          variant="outline"
           type="button"
           onClick={() => setFocusMode(false)}
           className="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md bg-card border shadow-sm hover:bg-accent"
           title="Exit focus mode"
         >
           <Minimize2 className="h-3.5 w-3.5" /> Exit focus
-        </button>
+        </Button>
       )}
 
       <div className={`flex-1 overflow-auto ${focusMode ? "px-4 md:px-32 py-10 md:py-16" : "px-4 md:px-10 py-5 md:py-8"}`}>
@@ -438,6 +447,9 @@ export const NoteEditor = ({ note, onChange }: Props) => {
         />
         <div
           ref={editorRef}
+          role="textbox"
+          aria-label="Note content"
+          aria-multiline="true"
           contentEditable
           suppressContentEditableWarning
           onInput={onContentInput}

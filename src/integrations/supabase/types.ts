@@ -42,6 +42,42 @@ export type Database = {
         }
         Relationships: []
       }
+      note_revisions: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          note_id: string
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          note_id: string
+          title: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          note_id?: string
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "note_revisions_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       note_tags: {
         Row: {
           created_at: string
@@ -86,13 +122,18 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           id: string
+          is_archived: boolean
           is_deleted: boolean
           is_public: boolean
+          notebook: string
           pinned: boolean
+          reminder_at: string | null
           share_token: string | null
+          status: string
           title: string
           updated_at: string
           user_id: string
+          word_goal: number
         }
         ComputedFields: never
         Insert: {
@@ -101,13 +142,18 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          is_archived?: boolean
           is_deleted?: boolean
           is_public?: boolean
+          notebook?: string
           pinned?: boolean
+          reminder_at?: string | null
           share_token?: string | null
+          status?: string
           title?: string
           updated_at?: string
           user_id: string
+          word_goal?: number
         }
         Update: {
           color?: string | null
@@ -115,13 +161,18 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           id?: string
+          is_archived?: boolean
           is_deleted?: boolean
           is_public?: boolean
+          notebook?: string
           pinned?: boolean
+          reminder_at?: string | null
           share_token?: string | null
+          status?: string
           title?: string
           updated_at?: string
           user_id?: string
+          word_goal?: number
         }
         Relationships: []
       }

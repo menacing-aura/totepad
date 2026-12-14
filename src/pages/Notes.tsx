@@ -28,8 +28,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import jsPDF from "jspdf";
+import { ProjectBoard } from "@/components/ProjectBoard";
+import { type WorkspaceFields, isReminderDue } from "@/lib/writing-tools";
+import { Archive, Columns3, FolderOpen, Bell, ShieldCheck } from "lucide-react";
 
-interface Note {
+interface Note extends WorkspaceFields {
   id: string;
   title: string;
   content: string;
@@ -45,7 +48,7 @@ interface Note {
 }
 
 type SortMode = "updated" | "created" | "alpha";
-type View = "active" | "trash";
+type View = "active" | "trash" | "archive" | "board" | "reminders";
 
 const Notes = () => {
   const { user, signOut } = useAuth();
@@ -55,6 +58,8 @@ const Notes = () => {
   const [view, setView] = useState<View>("active");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [notebookFilter, setNotebookFilter] = useState("all");
+  const notified = useRef(new Set<string>());
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -201,9 +206,28 @@ const Notes = () => {
     return () => window.removeEventListener("keydown", handler);
   }, [user]);
 
-  const list = view === "trash" ? trash : notes;
+  const notebooks = Array.from(new Set(notes.map(n => n.notebook || "Inbox"))).sort();
+  const updateWorkspace = async (id: string, patch: WorkspaceFields) => {
+    const { data, error } = await supabase.from("notes").update(patch).eq("id", id).select().single();
+    if (error) { toast.error("Could not save note settings"); return; }
+    updateNote(data as Note);
+    toast.success("Note updated");
+  };
+  useEffect(() => {
+    const check = () => notes.forEach(n => {
+      const key = `${n.id}:${n.reminder_at}`;
+      if (isReminderDue(n.reminder_at) && !notified.current.has(key)) {
+        notified.current.add(key);
+        toast(n.title, {description: "Note reminder", duration: 10000, action: {label: "Open", onClick: () => {setView("active");setActiveId(n.id);}}});
+      }
+    });
+    check(); const interval = window.setInterval(check, 30000);
+    return () => window.clearInterval(interval);
+  }, [notes]);
+  const list = view === "trash" ? trash : view === "archive" ? notes.filter(n => n.is_archived) : view === "reminders" ? notes.filter(n => n.reminder_at) : notes.filter(n => !n.is_archived);
   const filtered = list
     .filter((n) => {
+      if (notebookFilter !== "all" && (n.notebook || "Inbox") !== notebookFilter) return false;
       const q = search.trim().toLowerCase();
       if (!q) return true;
       return n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q);
@@ -350,12 +374,13 @@ const Notes = () => {
 
   const renderSidebar = () => (
     <>
-      <div className="p-3 space-y-2">
+      <div className="p-3 space-y-3">
+        <div className="px-1 py-3 flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 text-primary"/> Private workspace <span className="ml-auto h-2 w-2 rounded-full bg-primary"/></div>
         <div className="flex gap-1.5">
           <Button
             onClick={() => { createNote(); setSidebarOpen(false); }}
             className="flex-1"
-            style={{ background: "var(--gradient-accent)" }}
+            
             disabled={view === "trash"}
           >
             <Plus className="h-4 w-4 mr-1.5" /> New note
@@ -380,6 +405,10 @@ const Notes = () => {
             <Trash2 className="h-3 w-3" /> Trash ({trash.length})
           </button>
         </div>
+        <div className="grid grid-cols-2 gap-1">
+          {([{key:"board",label:"Board",icon:Columns3},{key:"archive",label:"Archive",icon:Archive},{key:"reminders",label:"Reminders",icon:Bell}] as const).map(item => <Button key={item.key} variant={view === item.key ? "secondary" : "ghost"} size="sm" className="justify-start gap-2 text-xs" onClick={() => {setView(item.key);setActiveId(null);setSidebarOpen(false);}}><item.icon className="h-3.5 w-3.5"/>{item.label}</Button>)}
+        </div>
+        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="w-full justify-start gap-2 text-xs"><FolderOpen className="h-3.5 w-3.5"/><span className="truncate">{notebookFilter === "all" ? "All notebooks" : notebookFilter}</span></Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onClick={() => setNotebookFilter("all")}>All notebooks</DropdownMenuItem>{notebooks.map(n => <DropdownMenuItem key={n} onClick={() => setNotebookFilter(n)}>{n}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
         <div className="relative">
           <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -438,10 +467,13 @@ const Notes = () => {
           </div>
         ) : (
           filtered.map((n) => (
-            <button
+            <div
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => { if(e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); handleSelect(n.id); } }}
               key={n.id}
               onClick={() => handleSelect(n.id)}
-              className={`group w-full text-left p-3 rounded-lg mb-1 transition-colors relative ${
+              className={`group note-list-item w-full text-left p-3 rounded-lg mb-1 transition-colors relative ${
                 activeId === n.id ? "bg-card shadow-[var(--shadow-soft)]" : "hover:bg-card/60"
               }`}
               style={n.color ? { borderLeft: `3px solid ${n.color}` } : undefined}
@@ -457,6 +489,7 @@ const Notes = () => {
                   </p>
                   <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-wide">
                     {new Date(n.updated_at).toLocaleDateString()}
+                    {n.reminder_at && <Bell className="inline h-3 w-3 ml-2 text-primary" />}
                     {n.is_public && <span className="ml-2 text-primary">• Public</span>}
                   </p>
                 </div>
@@ -524,7 +557,7 @@ const Notes = () => {
                   )}
                 </div>
               </div>
-            </button>
+            </div>
           ))
         )}
       </div>
@@ -532,7 +565,7 @@ const Notes = () => {
   );
 
   return (
-    <div className="h-screen flex flex-col bg-background">
+    <div className="h-[100dvh] flex flex-col bg-background workspace-shell">
       <input
         ref={fileInputRef}
         type="file"
@@ -559,7 +592,7 @@ const Notes = () => {
       />
 
       {/* Top bar */}
-      <header className="h-16 border-b-2 flex items-center justify-between px-3 md:px-6 bg-card gap-2">
+      <header className="h-16 shrink-0 border-b flex items-center justify-between px-3 md:px-6 bg-card gap-2">
         <div className="flex items-center gap-2 md:gap-3 min-w-0">
           {isMobile && (
             <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
@@ -665,14 +698,14 @@ const Notes = () => {
 
       <div className="flex-1 flex overflow-hidden">
         {!isMobile && (
-          <aside className="w-72 md:w-80 border-r flex flex-col bg-secondary/30">
+          <aside className="w-72 md:w-80 shrink-0 border-r flex flex-col bg-background">
             {renderSidebar()}
           </aside>
         )}
 
         {/* Editor */}
-        <section className="flex-1 overflow-hidden bg-card">
-          {active ? (
+        <section className="flex-1 min-w-0 overflow-hidden bg-card">
+          {view === "board" ? <ProjectBoard notes={filtered} onSelect={id => {setView("active");handleSelect(id);}} onUpdate={updateWorkspace} /> : active ? (
             view === "trash" ? (
               <div className="h-full flex flex-col items-center justify-center text-center px-6">
                 <Trash2 className="h-12 w-12 text-muted-foreground/40 mb-3" />
@@ -704,14 +737,14 @@ const Notes = () => {
                 </div>
               </div>
             ) : (
-              <NoteEditor key={active.id} note={active} onChange={updateNote} />
+              <NoteEditor key={active.id} note={active} onChange={updateNote} notebooks={notebooks} onWorkspaceUpdate={patch => updateWorkspace(active.id, patch)} />
             )
           ) : (
             <div className="h-full flex flex-col items-center justify-center text-center px-6">
               <FileText className="h-16 w-16 text-muted-foreground/30 mb-4" />
-              <h2 className="text-2xl mb-2">No note selected</h2>
+              <h2 className="text-2xl mb-2">{view === "archive" ? "Your archive" : view === "reminders" ? "Your reminders" : "Room for your next idea"}</h2>
               <p className="text-muted-foreground mb-6">
-                {view === "trash" ? "Trash is empty" : "Create your first note to get started"}
+                {view === "trash" ? "Trash is empty" : "Choose a note or start something new"}
               </p>
               {view === "active" && (
                 <Button onClick={() => createNote()} style={{ background: "var(--gradient-accent)" }}>

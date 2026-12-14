@@ -1,0 +1,12 @@
+ALTER TABLE public.notes ADD COLUMN notebook text NOT NULL DEFAULT 'Inbox', ADD COLUMN is_archived boolean NOT NULL DEFAULT false, ADD COLUMN status text NOT NULL DEFAULT 'idea' CHECK (status IN ('idea','writing','done')), ADD COLUMN reminder_at timestamptz, ADD COLUMN word_goal integer NOT NULL DEFAULT 0 CHECK (word_goal BETWEEN 0 AND 100000);
+CREATE TABLE public.note_revisions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), note_id uuid NOT NULL REFERENCES public.notes(id) ON DELETE CASCADE, user_id uuid NOT NULL, title text NOT NULL, content text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+GRANT SELECT, DELETE ON public.note_revisions TO authenticated;
+GRANT ALL ON public.note_revisions TO service_role;
+ALTER TABLE public.note_revisions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Owners read revisions" ON public.note_revisions FOR SELECT TO authenticated USING (user_id = (select auth.uid()) AND note_id IN (SELECT id FROM public.notes WHERE user_id = (select auth.uid())));
+CREATE POLICY "Owners delete revisions" ON public.note_revisions FOR DELETE TO authenticated USING (user_id = (select auth.uid()));
+CREATE INDEX note_revisions_owner_idx ON public.note_revisions(user_id, created_at DESC);
+CREATE INDEX note_revisions_note_idx ON public.note_revisions(note_id, created_at DESC);
+CREATE FUNCTION public.capture_note_revision() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$ BEGIN IF OLD.title IS DISTINCT FROM NEW.title OR OLD.content IS DISTINCT FROM NEW.content THEN INSERT INTO public.note_revisions(note_id,user_id,title,content) VALUES (OLD.id,OLD.user_id,OLD.title,OLD.content); END IF; RETURN NEW; END; $$;
+REVOKE ALL ON FUNCTION public.capture_note_revision() FROM public, anon, authenticated;
+CREATE TRIGGER notes_capture_revision BEFORE UPDATE ON public.notes FOR EACH ROW EXECUTE FUNCTION public.capture_note_revision();
