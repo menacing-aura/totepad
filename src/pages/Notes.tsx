@@ -65,6 +65,8 @@ const Notes = () => {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
+  const [freshId, setFreshId] = useState<string | null>(null);
+  const [leavingIds, setLeavingIds] = useState<Set<string>>(new Set());
   const [sortMode, setSortMode] = useState<SortMode>(() => (localStorage.getItem("sortMode") as SortMode) || "updated");
   const isMobile = useIsMobile();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -114,18 +116,33 @@ const Notes = () => {
     if (error) { toast.error("Could not create note"); return; }
     const n = data as Note;
     setNotes((prev) => [n, ...prev]);
+    setFreshId(n.id);
+    window.setTimeout(() => setFreshId((cur) => (cur === n.id ? null : cur)), 900);
     setActiveId(n.id);
     setView("active");
   };
 
 
+  const prefersReducedMotion = () =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   // Soft delete (move to trash)
   const softDelete = async (id: string) => {
+    // Let the card slide away before it leaves the list (skipped for reduced motion).
+    if (!prefersReducedMotion() && notes.some((n) => n.id === id)) {
+      setLeavingIds((prev) => new Set(prev).add(id));
+      await new Promise((r) => window.setTimeout(r, 240));
+    }
     const { error } = await supabase
       .from("notes")
       .update({ is_deleted: true, deleted_at: new Date().toISOString(), is_public: false })
       .eq("id", id);
-    if (error) { toast.error("Could not move to trash"); return; }
+    if (error) {
+      setLeavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
+      toast.error("Could not move to trash");
+      return;
+    }
+    setLeavingIds((prev) => { const s = new Set(prev); s.delete(id); return s; });
     const target = notes.find((n) => n.id === id);
     if (!target) return;
     const updated = { ...target, is_deleted: true, deleted_at: new Date().toISOString(), is_public: false };
@@ -473,7 +490,8 @@ const Notes = () => {
               onKeyDown={e => { if(e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); handleSelect(n.id); } }}
               key={n.id}
               onClick={() => handleSelect(n.id)}
-              className={`group note-list-item w-full text-left p-3 rounded-lg mb-1 transition-colors relative ${
+              data-note-id={n.id}
+              className={`group note-list-item w-full text-left p-3 rounded-lg mb-1 transition-colors relative ${freshId === n.id ? "note-fresh " : ""}${leavingIds.has(n.id) ? "note-leaving " : ""}${
                 activeId === n.id ? "bg-card shadow-[var(--shadow-soft)]" : "hover:bg-card/60"
               }`}
               style={n.color ? { borderLeft: `3px solid ${n.color}` } : undefined}
@@ -609,7 +627,7 @@ const Notes = () => {
           <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center shadow-[var(--shadow-soft)] shrink-0">
             <BookOpen className="h-4 w-4 text-primary-foreground" />
           </div>
-          <span className="font-display font-bold text-xs md:text-xl leading-tight whitespace-normal md:whitespace-nowrap">TOTE NOTEPAD</span>
+          <span className="font-display font-bold text-sm md:text-2xl tracking-wide leading-tight whitespace-normal md:whitespace-nowrap"><span className="text-primary">TOTE</span> NOTEPAD</span>
         </div>
         <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
           <Button
@@ -622,7 +640,7 @@ const Notes = () => {
             <CmdIcon className="h-3.5 w-3.5" /> Quick actions
           </Button>
           <a
-            href="https://syntaxoverride.base44.app/"
+            href="https://conake.com/"
             target="_blank"
             rel="noopener noreferrer"
             className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border-2 border-foreground/10 hover:border-accent hover:bg-accent/10 transition-colors"

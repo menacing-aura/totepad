@@ -260,7 +260,7 @@ export const NoteEditor = ({ note, onChange, notebooks, onWorkspaceUpdate }: Pro
   const readMinutes = Math.max(1, Math.round(wordCount / 200));
 
   return (
-    <div className="flex flex-col h-full relative studio-enter min-w-0" style={note.color ? { boxShadow: `inset 4px 0 0 ${note.color}` } : undefined}>
+    <div className="flex flex-col h-full relative studio-enter note-editor min-w-0" style={note.color ? { boxShadow: `inset 4px 0 0 ${note.color}` } : undefined}>
       <ShareDialog
         open={shareOpen}
         onOpenChange={setShareOpen}
@@ -447,7 +447,7 @@ export const NoteEditor = ({ note, onChange, notebooks, onWorkspaceUpdate }: Pro
           onChange={(e) => onTitleChange(e.target.value)}
           placeholder="Untitled"
           maxLength={200}
-          className="border-0 px-0 text-2xl md:text-4xl font-semibold focus-visible:ring-0 shadow-none mb-4 md:mb-6 h-auto"
+          className="note-title border-0 px-0 text-2xl md:text-4xl font-semibold focus-visible:ring-0 shadow-none mb-4 md:mb-6 h-auto"
           style={{ fontFamily: "Fraunces, serif" }}
         />
         <div
@@ -459,7 +459,7 @@ export const NoteEditor = ({ note, onChange, notebooks, onWorkspaceUpdate }: Pro
           suppressContentEditableWarning
           onInput={onContentInput}
           data-placeholder="Start writing…"
-          className="outline-none min-h-[60vh] text-base leading-8 paper-lines empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground"
+          className="note-body outline-none min-h-[60vh] text-base leading-8 paper-lines empty:before:content-[attr(data-placeholder)] empty:before:text-muted-foreground"
           style={{ fontFamily: font, fontSize: `${size}px` }}
         />
       </div>

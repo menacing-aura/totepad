@@ -10,4 +10,4 @@ TOTE NOTEPAD is a personal notes app with rich-text editing, AI summarize/improv
 - [Sign in](/auth): Email + Google authentication
 
 ## Optional
-- [Main site](https://syntaxoverride.base44.app/): Author's main site
+- [Main site](https://conake.com/): Conake Studios

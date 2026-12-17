@@ -88,9 +88,9 @@ const Auth = () => {
     <main className="auth-shell">
       <div className="auth-layout">
         <section className="auth-brand">
-          <div className="studio-enter"><div className="flex items-center gap-2 text-xs uppercase tracking-widest mb-8"><BookOpen className="h-5 w-5" /> A space of your own</div><h1 className="auth-brand-name font-bold">TOTE<br/>NOTEPAD<span className="text-accent">.</span></h1><p className="text-sm mt-5 opacity-70">Make room for your next idea.</p></div>
+          <div className="studio-enter"><div className="flex items-center gap-2 text-xs uppercase tracking-widest mb-8"><BookOpen className="h-5 w-5" /> A space of your own</div><h1 className="auth-brand-name font-bold"><span className="text-primary">TOTE</span><br/>NOTEPAD<span className="text-accent">.</span></h1><p className="text-sm mt-5 opacity-70">Make room for your next idea.</p></div>
           <div className="auth-visual" aria-hidden="true"><div className="auth-notebook"><p className="text-xs uppercase tracking-widest">Volume 01 / Personal</p><p className="font-display text-4xl mt-9">A little<br/>space.<br/>Big ideas.</p><div className="notebook-lines"/><div className="notebook-stamp"><ArrowUpRight className="h-7 w-7"/></div></div></div>
-          <a href="https://syntaxoverride.base44.app/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs opacity-70 hover:opacity-100">Syntax Override <ArrowUpRight className="h-3 w-3"/></a>
+          <a href="https://conake.com/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs opacity-70 hover:opacity-100">Conake Studios <ArrowUpRight className="h-3 w-3"/></a>
         </section>
         <section className="auth-form-band"><div className="w-full max-w-sm studio-enter">
         <div className="flex items-center gap-2 mb-10 text-xs uppercase tracking-widest text-muted-foreground"><ShieldCheck className="h-4 w-4 text-primary"/> Your private workspace</div>
@@ -154,16 +154,15 @@ const Auth = () => {
         </div>
 
         <p className="text-center text-xs text-muted-foreground mt-6">
-          Part of the{" "}
+          Part of{" "}
           <a
-            href="https://syntaxoverride.base44.app/"
+            href="https://conake.com/"
             target="_blank"
             rel="noopener noreferrer"
             className="text-primary font-medium hover:underline underline-offset-4"
           >
-            Syntax Override
-          </a>{" "}
-          ecosystem
+            Conake Studios
+          </a>
         </p>
       </div></section></div>
     </main>

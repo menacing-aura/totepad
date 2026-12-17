@@ -7,10 +7,11 @@ const ThemeContext = createContext<Ctx | null>(null);
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window === "undefined") return "light";
+    if (typeof window === "undefined") return "dark";
     const saved = localStorage.getItem("theme") as Theme | null;
-    if (saved) return saved;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    if (saved === "dark" || saved === "light") return saved;
+    // Conake look is dark by default; the toggle still switches to light and is remembered.
+    return "dark";
   });
 
   useEffect(() => {
