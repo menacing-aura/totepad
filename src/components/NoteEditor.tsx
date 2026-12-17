@@ -18,6 +18,7 @@ import {
   DropdownMenuCheckboxItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { WritingTools } from "@/components/WritingTools";
+import { TextStudio } from "@/components/TextStudio";
 import { WorkspaceBar } from "@/components/WorkspaceBar";
 import { type WorkspaceFields } from "@/lib/writing-tools";
 import { TagPicker } from "@/components/TagPicker";
@@ -314,6 +315,8 @@ export const NoteEditor = ({ note, onChange, notebooks, onWorkspaceUpdate }: Pro
 
       {!focusMode && <WorkspaceBar note={note} notebooks={notebooks} words={wordCount} onUpdate={onWorkspaceUpdate} />}
       {!focusMode && <WritingTools noteId={note.id} title={title} editor={editorRef} onEdit={onContentInput} onRestore={(nextTitle, html) => { setTitle(nextTitle); if(editorRef.current) editorRef.current.innerHTML = html; contentRef.current = html; refreshContent(v => v + 1); scheduleSave(nextTitle, html); }} />}
+
+      {!focusMode && <TextStudio editor={editorRef} onEdit={onContentInput} />}
 
       {/* Formatting toolbar */}
       {!focusMode && (
